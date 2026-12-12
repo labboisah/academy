@@ -12,16 +12,52 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('alignex_exam_packages', function (Blueprint $table) {
-            $table->string('alignex_candidate_id', 100)->nullable()->after('alignex_exam_id');
-            $table->char('launch_token_hash', 64)->nullable()->unique();
-            $table->timestamp('launch_token_expires_at')->nullable();
-            $table->timestamp('launch_token_used_at')->nullable();
-            $table->dropUnique('alignex_exam_packages_exam_enrolment_unique');
-            $table->index(
-                ['exam_definition_id', 'student_course_enrolment_id', 'status'],
-                'alignex_exam_packages_exam_enrolment_status_index',
-            );
+            if (! Schema::hasColumn('alignex_exam_packages', 'alignex_candidate_id')) {
+                $table->string('alignex_candidate_id', 100)->nullable()->after('alignex_exam_id');
+            }
+
+            if (! Schema::hasColumn('alignex_exam_packages', 'launch_token_hash')) {
+                $table->char('launch_token_hash', 64)->nullable();
+            }
+
+            if (! Schema::hasColumn('alignex_exam_packages', 'launch_token_expires_at')) {
+                $table->timestamp('launch_token_expires_at')->nullable();
+            }
+
+            if (! Schema::hasColumn('alignex_exam_packages', 'launch_token_used_at')) {
+                $table->timestamp('launch_token_used_at')->nullable();
+            }
         });
+
+        $launchTokenIndex = 'alignex_exam_packages_launch_token_hash_unique';
+        $indexes = Schema::getIndexListing('alignex_exam_packages');
+
+        if (! in_array($launchTokenIndex, $indexes, true)) {
+            Schema::table('alignex_exam_packages', function (Blueprint $table) use ($launchTokenIndex): void {
+                $table->unique('launch_token_hash', $launchTokenIndex);
+            });
+        }
+
+        $enrolmentStatusIndex = 'alignex_exam_packages_exam_enrolment_status_index';
+        $indexes = Schema::getIndexListing('alignex_exam_packages');
+
+        if (! in_array($enrolmentStatusIndex, $indexes, true)) {
+            Schema::table('alignex_exam_packages', function (Blueprint $table) use ($enrolmentStatusIndex): void {
+                $table->index(
+                    ['exam_definition_id', 'student_course_enrolment_id', 'status'],
+                    $enrolmentStatusIndex,
+                );
+            });
+        }
+
+        $enrolmentUniqueIndex = 'alignex_exam_packages_exam_enrolment_unique';
+        $indexes = Schema::getIndexListing('alignex_exam_packages');
+
+        if (in_array($enrolmentUniqueIndex, $indexes, true)) {
+            Schema::table('alignex_exam_packages', function (Blueprint $table) use ($enrolmentUniqueIndex): void {
+                $table->dropUnique($enrolmentUniqueIndex);
+            });
+        }
     }
 
     /**
@@ -29,19 +65,48 @@ return new class extends Migration
      */
     public function down(): void
     {
-        Schema::table('alignex_exam_packages', function (Blueprint $table) {
-            $table->dropIndex('alignex_exam_packages_exam_enrolment_status_index');
-            $table->unique(
-                ['exam_definition_id', 'student_course_enrolment_id'],
-                'alignex_exam_packages_exam_enrolment_unique',
-            );
-            $table->dropUnique(['launch_token_hash']);
-            $table->dropColumn([
-                'alignex_candidate_id',
-                'launch_token_hash',
-                'launch_token_expires_at',
-                'launch_token_used_at',
-            ]);
+        $enrolmentUniqueIndex = 'alignex_exam_packages_exam_enrolment_unique';
+
+        if (! in_array($enrolmentUniqueIndex, Schema::getIndexListing('alignex_exam_packages'), true)) {
+            Schema::table('alignex_exam_packages', function (Blueprint $table) use ($enrolmentUniqueIndex): void {
+                $table->unique(
+                    ['exam_definition_id', 'student_course_enrolment_id'],
+                    $enrolmentUniqueIndex,
+                );
+            });
+        }
+
+        $enrolmentStatusIndex = 'alignex_exam_packages_exam_enrolment_status_index';
+        $indexes = Schema::getIndexListing('alignex_exam_packages');
+
+        if (in_array($enrolmentStatusIndex, $indexes, true)) {
+            Schema::table('alignex_exam_packages', function (Blueprint $table) use ($enrolmentStatusIndex): void {
+                $table->dropIndex($enrolmentStatusIndex);
+            });
+        }
+
+        $launchTokenIndex = 'alignex_exam_packages_launch_token_hash_unique';
+        $indexes = Schema::getIndexListing('alignex_exam_packages');
+
+        if (in_array($launchTokenIndex, $indexes, true)) {
+            Schema::table('alignex_exam_packages', function (Blueprint $table) use ($launchTokenIndex): void {
+                $table->dropUnique($launchTokenIndex);
+            });
+        }
+
+        $columns = array_values(array_filter([
+            'alignex_candidate_id',
+            'launch_token_hash',
+            'launch_token_expires_at',
+            'launch_token_used_at',
+        ], fn (string $column): bool => Schema::hasColumn('alignex_exam_packages', $column)));
+
+        if ($columns === []) {
+            return;
+        }
+
+        Schema::table('alignex_exam_packages', function (Blueprint $table) use ($columns): void {
+            $table->dropColumn($columns);
         });
     }
 };

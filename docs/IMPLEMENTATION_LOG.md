@@ -417,6 +417,27 @@
 - Next stage: Continue with the next requested product work.
 - Completion status: Complete.
 
+## Stage 20 — Foreign-key-safe AlignEx index replacement
+
+- Date: 2026-12-12
+- Agent/tool: AI assistant using Copilot SDK in VS Code; repository tools and PowerShell
+- Git branch and commit: `main`, baseline HEAD `3666dd0`; no commit created
+- Objective: Resolve MySQL error 1553 when the AlignEx package migration drops a unique index used to support a foreign key.
+- Scope completed: The migration now creates the replacement composite index before dropping the unique index. It checks for existing columns and indexes so a retry can continue after the earlier non-transactional DDL partially succeeded. Rollback restores the unique index before dropping its replacement.
+- Scope not changed: Foreign keys, indexed columns, package lifecycle behavior, or application data.
+- Key files created/changed: `database/migrations/2026_12_11_211309_add_launch_token_fields_to_alignex_exam_packages_table.php`, `tests/Feature/AcademicStructureTest.php`, `docs/DECISIONS.md`.
+- Database migrations/schema changes: Updated migration definitions only; no migration or schema writes were run against MySQL.
+- Routes/permissions/events/jobs added: None.
+- Tests added: Added coverage that simulates the failed partial state, retries the migration, and verifies rollback restores the original unique index.
+- Commands executed: `vendor\bin\pint --dirty --format agent`; `php artisan test --compact tests\Feature\AcademicStructureTest.php`; `git diff --check`.
+- Test/build/static-analysis results: Pint passed; academic structure tests passed, 11 tests and 31 assertions; `git diff --check` passed.
+- Security/privacy considerations: No production data was accessed or changed.
+- Known defects and limitations: The MySQL-specific foreign-key behavior was not exercised against the configured MySQL server; the migration logic was validated with the project's test suite.
+- Risks and dependencies: None introduced; the replacement index retains the existing composite columns and order.
+- Decision records added: Add replacement indexes before dropping indexes used by MySQL foreign keys.
+- Next stage: None; this migration recovery fix is complete.
+- Completion status: Complete.
+
 ## Stage 19 — MySQL-compatible migration index names
 
 - Date: 2026-12-12

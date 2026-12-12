@@ -20,6 +20,7 @@ use App\Models\StudentEnrolment;
 use App\Models\User;
 use Database\Seeders\AdmissionProgrammeSeeder;
 use Database\Seeders\RolePermissionSeeder;
+use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\ValidationException;
@@ -76,6 +77,35 @@ class AcademicStructureTest extends TestCase
                 "{$index} is missing from {$table}.",
             );
         }
+    }
+
+    public function test_alignex_index_migration_recovers_after_a_partial_run(): void
+    {
+        Schema::table('alignex_exam_packages', function (Blueprint $table): void {
+            $table->dropIndex('alignex_exam_packages_exam_enrolment_status_index');
+            $table->unique(
+                ['exam_definition_id', 'student_course_enrolment_id'],
+                'alignex_exam_packages_exam_enrolment_unique',
+            );
+        });
+
+        $migration = require database_path('migrations/2026_12_11_211309_add_launch_token_fields_to_alignex_exam_packages_table.php');
+        $migration->up();
+
+        $indexes = Schema::getIndexListing('alignex_exam_packages');
+
+        $this->assertTrue(in_array('alignex_exam_packages_exam_enrolment_status_index', $indexes, true));
+        $this->assertFalse(in_array('alignex_exam_packages_exam_enrolment_unique', $indexes, true));
+        $this->assertTrue(Schema::hasColumn('alignex_exam_packages', 'alignex_candidate_id'));
+        $this->assertTrue(Schema::hasColumn('alignex_exam_packages', 'launch_token_hash'));
+
+        $migration->down();
+
+        $indexes = Schema::getIndexListing('alignex_exam_packages');
+
+        $this->assertTrue(in_array('alignex_exam_packages_exam_enrolment_unique', $indexes, true));
+        $this->assertFalse(in_array('alignex_exam_packages_exam_enrolment_status_index', $indexes, true));
+        $this->assertFalse(Schema::hasColumn('alignex_exam_packages', 'alignex_candidate_id'));
     }
 
     public function test_admin_can_create_course_and_physical_offering(): void

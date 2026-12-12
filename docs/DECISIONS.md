@@ -7,6 +7,7 @@
 | The sign-in page uses a minimal guest layout with the official logo inside the form card | Keeps authentication focused and visually separate from the public site's navigation and footer. |
 | Navbar links use decorative inline SVG icons alongside visible text labels | Improves menu scanning while preserving accessible names and avoiding an icon dependency. |
 | Composite database indexes use explicit names within MySQL's 64-character identifier limit | Prevents generated migration identifiers from exceeding MySQL's limit while retaining the intended indexed columns. |
+| Create replacement indexes before dropping indexes that support MySQL foreign keys | Preserves InnoDB's required foreign-key index during schema transitions and rollback. |
 | Modular monolith | Keeps domain boundaries clear with a single deployment. |
 | Programme -> Courses -> Lessons | Required academic hierarchy. |
 | One programme enrolment plus course-offering bridge | Prevents duplicate student accounts and supports hybrid delivery. |
