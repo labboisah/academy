@@ -22,7 +22,10 @@ return new class extends Migration
             $table->timestamps();
 
             $table->unique(['grading_scale_id', 'grade']);
-            $table->index(['grading_scale_id', 'minimum_score', 'maximum_score']);
+            $table->index(
+                ['grading_scale_id', 'minimum_score', 'maximum_score'],
+                'grading_scale_items_score_range_index',
+            );
         });
     }
 

@@ -28,7 +28,10 @@ return new class extends Migration
             $table->timestamp('expires_at');
             $table->timestamps();
 
-            $table->unique(['exam_definition_id', 'student_course_enrolment_id']);
+            $table->unique(
+                ['exam_definition_id', 'student_course_enrolment_id'],
+                'alignex_exam_packages_exam_enrolment_unique',
+            );
             $table->index(['status', 'expires_at']);
         });
     }

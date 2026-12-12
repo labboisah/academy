@@ -417,6 +417,29 @@
 - Next stage: Continue with the next requested product work.
 - Completion status: Complete.
 
+## Stage 19 — MySQL-compatible migration index names
+
+- Date: 2026-12-12
+- Agent/tool: AI assistant using Copilot SDK in VS Code; repository tools and PowerShell
+- Git branch and commit: `main`, baseline HEAD `82db20c`; no commit created
+- Objective: Resolve MySQL error 1059 from overlong generated composite index identifiers.
+- Scope completed: Added short explicit names for affected grading, enrolment, academic batch, exam attempt and AlignEx package indexes. Updated the AlignEx package unique-index drop/recreate names to match the explicit migration name.
+- Scope not changed: Indexed columns, column order, constraints, application queries, or the configured database.
+- Key files created/changed: Six migrations, `tests/Feature/AcademicStructureTest.php`, `docs/DECISIONS.md`.
+- Database migrations/schema changes: Updated migration definitions only; no migration was run against the configured MySQL database.
+- Routes/permissions/events/jobs added: None.
+- Tests added: Added a regression test that verifies the active affected composite indexes exist and their names are within MySQL's 64-character limit.
+- Commands executed: `vendor\bin\pint --dirty --format agent`; `php artisan test --compact tests\Feature\AcademicStructureTest.php`; generated-index-name audit; `git diff --check`.
+- Test/build/static-analysis results: Pint passed; academic structure tests passed, 10 tests and 24 assertions; the migration audit found no remaining overlong generated index names; `git diff --check` passed.
+- Manual verification performed: Reviewed all affected migration definitions and confirmed the AlignEx index rollback uses the same explicit names as its forward migration.
+- Security/privacy considerations: No configured database or production data was accessed.
+- Documentation updated: Recorded the MySQL naming decision and this implementation stage.
+- Known defects and limitations: The failed MySQL migration may have left `grading_scale_items` created without its index while the migration remains unrecorded. Inspect the database state before retrying; do not drop a table that may contain data.
+- Risks and dependencies: None introduced; index semantics are unchanged.
+- Decision records added: Use explicit composite-index names within MySQL's 64-character limit.
+- Next stage: None; this migration-name fix is complete.
+- Completion status: Complete.
+
 ## Stage 18 — Navbar menu icons
 
 - Date: 2026-12-12

@@ -21,6 +21,7 @@ use App\Models\User;
 use Database\Seeders\AdmissionProgrammeSeeder;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\ValidationException;
 use Tests\TestCase;
 
@@ -56,6 +57,25 @@ class AcademicStructureTest extends TestCase
             'capacity' => 30,
             'status' => 'active',
         ]);
+    }
+
+    public function test_composite_indexes_use_mysql_safe_names(): void
+    {
+        $indexes = [
+            'grading_scale_items' => 'grading_scale_items_score_range_index',
+            'student_enrolments' => 'student_enrolments_programme_session_status_index',
+            'academic_batches' => 'academic_batches_programme_session_status_index',
+            'exam_attempts' => 'exam_attempts_exam_enrolment_status_index',
+            'alignex_exam_packages' => 'alignex_exam_packages_exam_enrolment_status_index',
+        ];
+
+        foreach ($indexes as $table => $index) {
+            $this->assertTrue(strlen($index) <= 64, "{$index} exceeds MySQL's identifier limit.");
+            $this->assertTrue(
+                in_array($index, Schema::getIndexListing($table), true),
+                "{$index} is missing from {$table}.",
+            );
+        }
     }
 
     public function test_admin_can_create_course_and_physical_offering(): void

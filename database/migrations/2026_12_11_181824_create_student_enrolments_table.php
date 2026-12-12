@@ -21,7 +21,10 @@ return new class extends Migration
             $table->timestamps();
 
             $table->unique(['student_id', 'admission_programme_id', 'academic_session_id'], 'student_enrolments_unique');
-            $table->index(['admission_programme_id', 'academic_session_id', 'status']);
+            $table->index(
+                ['admission_programme_id', 'academic_session_id', 'status'],
+                'student_enrolments_programme_session_status_index',
+            );
         });
     }
 

@@ -6,6 +6,7 @@
 | The supplied KernelBridge mark is the official academy logo; its navy (`#011F5B`) and red (`#D00000`) are used across shared layouts and certificates | Keeps public pages and issued certificates aligned with the academy identity without adding a dependency or changing learning workflows. |
 | The sign-in page uses a minimal guest layout with the official logo inside the form card | Keeps authentication focused and visually separate from the public site's navigation and footer. |
 | Navbar links use decorative inline SVG icons alongside visible text labels | Improves menu scanning while preserving accessible names and avoiding an icon dependency. |
+| Composite database indexes use explicit names within MySQL's 64-character identifier limit | Prevents generated migration identifiers from exceeding MySQL's limit while retaining the intended indexed columns. |
 | Modular monolith | Keeps domain boundaries clear with a single deployment. |
 | Programme -> Courses -> Lessons | Required academic hierarchy. |
 | One programme enrolment plus course-offering bridge | Prevents duplicate student accounts and supports hybrid delivery. |

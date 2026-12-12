@@ -21,7 +21,10 @@ return new class extends Migration
             $table->string('status', 20)->default('active');
             $table->timestamps();
             $table->unique(['academic_session_id', 'code']);
-            $table->index(['admission_programme_id', 'academic_session_id', 'status']);
+            $table->index(
+                ['admission_programme_id', 'academic_session_id', 'status'],
+                'academic_batches_programme_session_status_index',
+            );
         });
     }
 

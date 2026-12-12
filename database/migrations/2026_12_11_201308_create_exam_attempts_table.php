@@ -21,7 +21,10 @@ return new class extends Migration
             $table->string('status', 20)->default('in_progress');
             $table->decimal('score', 7, 2)->nullable();
             $table->timestamps();
-            $table->index(['exam_definition_id', 'student_course_enrolment_id', 'status']);
+            $table->index(
+                ['exam_definition_id', 'student_course_enrolment_id', 'status'],
+                'exam_attempts_exam_enrolment_status_index',
+            );
         });
     }
 

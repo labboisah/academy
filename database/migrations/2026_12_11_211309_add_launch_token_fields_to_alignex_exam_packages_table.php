@@ -16,8 +16,11 @@ return new class extends Migration
             $table->char('launch_token_hash', 64)->nullable()->unique();
             $table->timestamp('launch_token_expires_at')->nullable();
             $table->timestamp('launch_token_used_at')->nullable();
-            $table->dropUnique(['exam_definition_id', 'student_course_enrolment_id']);
-            $table->index(['exam_definition_id', 'student_course_enrolment_id', 'status']);
+            $table->dropUnique('alignex_exam_packages_exam_enrolment_unique');
+            $table->index(
+                ['exam_definition_id', 'student_course_enrolment_id', 'status'],
+                'alignex_exam_packages_exam_enrolment_status_index',
+            );
         });
     }
 
@@ -27,8 +30,11 @@ return new class extends Migration
     public function down(): void
     {
         Schema::table('alignex_exam_packages', function (Blueprint $table) {
-            $table->dropIndex(['exam_definition_id', 'student_course_enrolment_id', 'status']);
-            $table->unique(['exam_definition_id', 'student_course_enrolment_id']);
+            $table->dropIndex('alignex_exam_packages_exam_enrolment_status_index');
+            $table->unique(
+                ['exam_definition_id', 'student_course_enrolment_id'],
+                'alignex_exam_packages_exam_enrolment_unique',
+            );
             $table->dropUnique(['launch_token_hash']);
             $table->dropColumn([
                 'alignex_candidate_id',
