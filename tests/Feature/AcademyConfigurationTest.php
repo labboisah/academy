@@ -1,0 +1,163 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Domain\Academics\Actions\SaveGradingScale;
+use App\Livewire\Admin\AcademyConfiguration;
+use App\Models\AcademicSession;
+use App\Models\Classroom;
+use App\Models\Department;
+use App\Models\User;
+use Database\Seeders\RolePermissionSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Validation\ValidationException;
+use Livewire\Livewire;
+use Tests\TestCase;
+
+class AcademyConfigurationTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->seed(RolePermissionSeeder::class);
+    }
+
+    private function admin(): User
+    {
+        $user = User::factory()->create(['status' => 'active']);
+        $user->assignRole('Academy Admin');
+
+        return $user;
+    }
+
+    public function test_admin_can_open_configuration_route(): void
+    {
+        $this->actingAs($this->admin())
+            ->get(route('admin.academy.configuration'))
+            ->assertOk();
+    }
+
+    public function test_student_cannot_open_configuration_route(): void
+    {
+        $student = User::factory()->create(['status' => 'active']);
+        $student->assignRole('Student');
+
+        $this->actingAs($student)
+            ->get(route('admin.academy.configuration'))
+            ->assertForbidden();
+    }
+
+    public function test_admin_can_create_academic_session_and_archive_it(): void
+    {
+        $admin = $this->admin();
+
+        Livewire::actingAs($admin)
+            ->test(AcademyConfiguration::class)
+            ->set('session.name', '2026/2027')
+            ->set('session.code', '2026-2027')
+            ->set('session.starts_on', '2026-09-01')
+            ->set('session.ends_on', '2027-07-31')
+            ->set('session.is_current', true)
+            ->call('saveSession')
+            ->assertHasNoErrors();
+
+        $session = AcademicSession::where('code', '2026-2027')->firstOrFail();
+        $this->assertTrue($session->is_current);
+
+        Livewire::actingAs($admin)
+            ->test(AcademyConfiguration::class)
+            ->call('archiveSession', $session->id);
+
+        $this->assertSame('archived', $session->refresh()->status);
+        $this->assertFalse($session->is_current);
+    }
+
+    public function test_duplicate_codes_are_rejected(): void
+    {
+        Department::create(['name' => 'ICT', 'code' => 'ICT', 'is_active' => true]);
+
+        Livewire::actingAs($this->admin())
+            ->test(AcademyConfiguration::class)
+            ->set('department.name', 'Duplicate ICT')
+            ->set('department.code', 'ICT')
+            ->call('saveDepartment')
+            ->assertHasErrors(['department.code']);
+    }
+
+    public function test_classroom_validation_enforces_positive_capacity(): void
+    {
+        Livewire::actingAs($this->admin())
+            ->test(AcademyConfiguration::class)
+            ->set('classroom.name', 'Lab 1')
+            ->set('classroom.code', 'LAB-1')
+            ->set('classroom.capacity', 0)
+            ->call('saveClassroom')
+            ->assertHasErrors(['classroom.capacity']);
+    }
+
+    public function test_grading_scale_accepts_complete_non_overlapping_bands(): void
+    {
+        $scale = app(SaveGradingScale::class)->execute([
+            'name' => 'Standard',
+            'code' => 'STANDARD',
+            'minimum_score' => '0.00',
+            'maximum_score' => '100.00',
+            'status' => 'active',
+        ], [
+            ['grade' => 'A', 'minimum_score' => '70.00', 'maximum_score' => '100.00', 'remark' => null],
+            ['grade' => 'B', 'minimum_score' => '50.00', 'maximum_score' => '69.99', 'remark' => null],
+            ['grade' => 'C', 'minimum_score' => '0.00', 'maximum_score' => '49.99', 'remark' => null],
+        ]);
+
+        $this->assertCount(3, $scale->items);
+    }
+
+    public function test_grading_scale_rejects_overlapping_bands(): void
+    {
+        $this->expectException(ValidationException::class);
+
+        app(SaveGradingScale::class)->execute([
+            'name' => 'Overlap',
+            'code' => 'OVERLAP',
+            'minimum_score' => '0.00',
+            'maximum_score' => '100.00',
+            'status' => 'active',
+        ], [
+            ['grade' => 'A', 'minimum_score' => '60.00', 'maximum_score' => '100.00', 'remark' => null],
+            ['grade' => 'B', 'minimum_score' => '50.00', 'maximum_score' => '70.00', 'remark' => null],
+            ['grade' => 'C', 'minimum_score' => '0.00', 'maximum_score' => '49.99', 'remark' => null],
+        ]);
+    }
+
+    public function test_grading_scale_rejects_gaps(): void
+    {
+        $this->expectException(ValidationException::class);
+
+        app(SaveGradingScale::class)->execute([
+            'name' => 'Gap',
+            'code' => 'GAP',
+            'minimum_score' => '0.00',
+            'maximum_score' => '100.00',
+            'status' => 'active',
+        ], [
+            ['grade' => 'A', 'minimum_score' => '71.00', 'maximum_score' => '100.00', 'remark' => null],
+            ['grade' => 'F', 'minimum_score' => '0.00', 'maximum_score' => '70.00', 'remark' => null],
+        ]);
+    }
+
+    public function test_archive_actions_preserve_records(): void
+    {
+        $department = Department::create(['name' => 'Business', 'code' => 'BUS', 'is_active' => true]);
+        $classroom = Classroom::create(['name' => 'Room A', 'code' => 'ROOM-A', 'status' => 'active']);
+
+        Livewire::actingAs($this->admin())
+            ->test(AcademyConfiguration::class)
+            ->call('archiveDepartment', $department->id)
+            ->call('archiveClassroom', $classroom->id);
+
+        $this->assertFalse($department->refresh()->is_active);
+        $this->assertSame('archived', $classroom->refresh()->status);
+    }
+}

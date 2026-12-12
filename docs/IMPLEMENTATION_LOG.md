@@ -39,3 +39,449 @@
 - Known limitation: authentication, RBAC, Livewire dashboard components and
   domain migrations remain future stages.
 - Next prompt: Prompt 3 - Identity, authentication, RBAC and audit trail.
+
+## 2026-12-11 - Prompt 3 identity and RBAC
+
+- Implemented Livewire login, logout, password reset request and reset flows.
+- Installed and configured Spatie Laravel Permission 8.6.1.
+- Added active/suspended account fields, user profiles and append-only audit
+  logs.
+- Seeded Super Admin, Academy Admin, Admissions Officer, Registrar, Finance
+  Officer, Instructor, Student and Support Officer roles.
+- Added role and permission middleware aliases and protected route role groups.
+- Added account status domain action with self-suspension and privilege checks.
+- Added email verification routes and verification notice.
+- Database changes: identity fields, user profiles, audit logs and Spatie
+  permissions/roles tables.
+- Tests added for login success/failure, suspension, direct URL role blocks,
+  account status audit, privilege escalation, audit access and reset availability.
+- Commands/results:
+  - `php artisan migrate:fresh --seed --force --ansi`: passed.
+  - `php artisan test`: 14 passed, 32 assertions.
+  - Composer, npm and framework setup checks remain subject to rerun in the
+    final quality gate below.
+- Known limitation: registration UI belongs to admissions; account activation
+  management UI is not yet implemented beyond the domain action.
+- Next prompt: Prompt 4 - Academy configuration and academic calendar.
+
+## 2026-12-11 - Prompt 4 academy configuration
+
+- Added academy profile, academic sessions, departments, classrooms,
+  grading scales and grading-scale items.
+- Added an authorized Livewire admin configuration screen with profile,
+  session, department, classroom and grading-scale management.
+- Added archival operations for sessions, departments and classrooms.
+- Added deterministic grading-band validation for range coverage and overlap.
+- Added `academics.configuration.manage` permission.
+- Database changes: six MySQL-compatible configuration tables with unique
+  codes, indexes and grading-scale restrict deletion.
+- Tests: route authorization, CRUD/archival operations, duplicate codes,
+  classroom capacity, complete grading coverage, overlap and gaps.
+- Commands/results:
+  - `php artisan migrate:fresh --seed --force --ansi`: passed.
+  - `php artisan test --compact --filter=AcademyConfigurationTest`: 9 passed,
+    17 assertions.
+  - `php artisan test`: 23 passed, 49 assertions.
+  - `npm.cmd run build`: passed.
+  - `composer validate --strict`: passed.
+  - Pint formatting and git whitespace review: passed.
+  - Composer/npm audits: no vulnerabilities.
+- Historical grading behavior: later result processing must preserve the
+  applied scale snapshot or enough scale data to reproduce the grade.
+- Known limitation: editing existing records and bulk grading-band add/remove
+  controls are not complete; next stage will extend the academic model.
+- Next prompt: Prompt 5 - Admissions, applications and student registration.
+
+## 2026-12-11 - Prompt 5 admissions and student registration
+
+- Added applicant profiles, applications, private application documents,
+  status history, students, guardians and student programme enrolments.
+- Added public submission, application reference tracking and admissions review.
+- Added private document download authorization.
+- Added approved application conversion to a linked/created user, student
+  record and unique programme/session enrolment.
+- Added after-commit `ApplicationApprovedAndStudentCreated` event.
+- Seeded the seven approved initial programme catalogue entries.
+- Database changes: eight admissions/student tables, decimal fee fields and
+  unique constraints preventing duplicate application/enrolment records.
+- Tests: submission, private upload, duplicate submission, public status,
+  direct authorization, workflow conversion, duplicate conversion, unapproved
+  conversion, unauthorized conversion and document access.
+- Commands/results:
+  - `php artisan migrate:fresh --seed --force --ansi`: passed.
+  - `php artisan test --compact --filter=AdmissionsTest`: 8 passed,
+    16 assertions.
+- Known limitation: admission letter/queued onboarding notification and
+  guardian management screens are deferred to later content; no student
+  account is created until approval conversion.
+- Quality gate:
+  - `php artisan test`: 31 passed, 65 assertions.
+  - `npm.cmd run build`: passed.
+  - `composer validate --strict`: passed.
+  - Pint formatting and git whitespace review: passed.
+  - Composer/npm audits: no vulnerabilities.
+- Next prompt: Prompt 6 - Programmes, courses, batches, offerings and
+  enrolment bridge.
+
+## 2026-12-11 - Prompt 6 academic structure
+
+- Added reusable courses, programme-course mappings, batches, course offerings,
+  recurring schedules and the student course-enrolment bridge.
+- Added physical, online and hybrid delivery modes.
+- Added schedule conflict validation for instructors/classrooms and classroom
+  capacity validation from active offering enrolments.
+- Added authorized academic structure administration route and component.
+- Database changes: six tables with foreign keys, programme/session consistency,
+  delivery constraints and unique student/offering enrolment pairs.
+- Tests: course/offering creation, invalid dates/delivery, bridge uniqueness,
+  mismatched session rejection, schedule conflicts, classroom capacity,
+  direct route authorization and mapping.
+- Commands/results:
+  - `php artisan migrate:fresh --seed --force --ansi`: passed.
+  - `php artisan test --compact --filter=AcademicStructureTest`: 8 passed,
+    13 assertions.
+- Known limitation: schedule UI uses integer IDs for instructor/classroom;
+  later UX will use searchable selectors.
+- Quality gate:
+  - `php artisan test`: 39 passed, 78 assertions.
+  - `npm.cmd run build`: passed.
+  - `composer validate --strict`: passed.
+  - Pint formatting and git whitespace review: passed.
+  - Composer/npm audits: no vulnerabilities.
+- Next prompt: Prompt 7 - Finance, invoices, payments and gateway integrations.
+
+## 2026-12-11 - Prompt 7 finance
+
+- Added fee structures/items, invoices/items, payments, allocations,
+  discounts, refunds and expenses with decimal financial columns.
+- Added one authoritative invoice calculator using Brick\Math BigDecimal.
+- Added Paystack and Flutterwave provider adapters and signature/secret checks.
+- Added server-side transaction verification and replay-safe payment records.
+- Added invoice generation and refund state transition actions.
+- Database changes: nine finance tables; unique gateway references,
+  idempotency keys and payment-allocation constraints.
+- Tests: decimal totals, partial/over allocation, replay, forged callbacks,
+  verified Paystack callbacks, invoice generation and refunds.
+- Commands/results:
+  - `php artisan migrate:fresh --seed --force --ansi`: passed.
+  - `php artisan test --compact --filter=FinanceTest`: 8 passed, 21 assertions.
+- Live gateway certification remains blocked until real sandbox credentials and
+  provider-side verification are available.
+- Quality gate:
+  - `php artisan test`: 47 passed, 99 assertions.
+  - `npm.cmd run build`: passed.
+  - `composer validate --strict`: passed.
+  - Pint formatting and git whitespace review: passed.
+  - Composer/npm audits: no vulnerabilities.
+- Next prompt: Prompt 8 - Attendance and classroom operations.
+
+## 2026-12-11 - Prompt 8 attendance
+
+- Added attendance sessions, records and append-only correction history.
+- Added mark/correct actions tied to `student_course_enrolments`.
+- Added attendance status validation and duplicate prevention.
+- Added course attendance percentage calculation.
+- Added instructor attendance register route and Livewire interface.
+- Added attendance permissions for management, marking, correction and viewing.
+- Database changes: three tables with offering/course-enrolment constraints,
+  one record uniqueness constraint and correction history.
+- Tests: marking, duplicate prevention, enrolment scope, correction audit,
+  percentage calculation and unauthorized marking.
+- Commands/results:
+  - `php artisan migrate:fresh --seed --force --ansi`: passed.
+  - `php artisan test --compact --filter=AttendanceTest`: 6 passed,
+    10 assertions.
+- Known limitation: online presence remains manual; no automated presence
+  provider integration is claimed.
+- Quality gate:
+  - `php artisan test`: 53 passed, 109 assertions.
+  - `npm.cmd run build`: passed.
+  - `composer validate --strict`: passed.
+  - Pint formatting and git whitespace review: passed.
+  - Composer audit: no vulnerabilities.
+  - npm audit: blocked by a registry IPv6/endpoint timeout.
+- Next prompt: Prompt 9 - Learning management system and downloadable resources.
+
+## 2026-12-11 - Prompt 9 learning management
+
+- Added course modules and ordered lessons.
+- Added private learning resources with file metadata and download control.
+- Added lesson progress scoped to student-course enrolment.
+- Added assignments, submissions and instructor feedback tables.
+- Added duplicate submission and lesson deadline rules.
+- Added enrolment-based lesson/resource access and private download route.
+- Added instructor and student Livewire learning surfaces.
+- Database changes: seven LMS tables with ordering, private resource metadata,
+  progress/submission uniqueness and offering/access foreign keys.
+- Tests: lesson access, private resource authorization, progress uniqueness,
+  duplicate submissions, late deadline handling and cross-offering rejection.
+- Commands/results:
+  - `php artisan migrate:fresh --seed --force --ansi`: passed.
+  - `php artisan test --compact --filter=LearningTest`: 7 passed,
+    10 assertions.
+- Known limitation: no full offline synchronization or hosted video conferencing;
+  external meeting/video providers remain integration points.
+- Quality gate:
+  - `php artisan test`: 60 passed, 119 assertions.
+  - `npm.cmd run build`: passed.
+  - `composer validate --strict`: passed.
+  - Pint formatting and git whitespace review: passed.
+  - Composer audit: no vulnerabilities.
+- Next prompt: Prompt 10 - Continuous assessment, examination/CBT and result
+  processing.
+
+## 2026-12-11 - Prompt 10 assessments
+
+- Added weighted assessment components and result weight validation.
+- Added exam definitions, questions, options, attempts and answers.
+- Added objective grading and active attempt resume/idempotent submit behavior.
+- Added course results with grade snapshots and workflow transitions.
+- Added append-only result correction records.
+- Database changes: eight assessment/result tables.
+- Tests: weight totals, exam window/attempt rules, objective grading,
+  result calculation and approval separation.
+- Commands/results:
+  - `php artisan migrate:fresh --seed --force --ansi`: passed.
+  - `php artisan test --compact --filter=AssessmentTest`: 5 passed,
+    11 assertions.
+- Known limitation: subjective/manual grading UI and randomized question
+  delivery UI remain future implementation surfaces.
+- Quality gate:
+  - `php artisan test`: 65 passed, 130 assertions.
+  - `npm.cmd run build`: passed.
+  - `composer validate --strict`: passed.
+  - Pint formatting and git whitespace review: passed.
+  - Composer audit: no vulnerabilities.
+- Next prompt: Prompt 11 - Certificates, communication, dashboards and reporting.
+
+## 2026-12-11 - AlignEx CBT handshake policy
+
+- Replaced the local CBT ownership assumption with AlignEx as the authoritative
+  CBT platform for candidate, exam delivery, attempt and scoring state.
+- Added AlignEx external-link fields for exam, attempt and course-result records.
+- Added signed candidate/exam synchronization HTTP actions.
+- Added replay-safe signed result callback receiving and course-result draft update.
+- Added admin route for Academy exam synchronization.
+- AlignEx added signed inbound candidate/exam integration endpoints and
+  signed result-publisher support.
+- Remaining operational requirement: configure both applications with the same
+  integration secret and AlignEx organization ID; then verify one sandbox exam
+  end-to-end.
+
+## 2026-12-11 - AlignEx package handshake hardening
+
+- Made candidate exam packages content-hash protected and validated AlignEx
+  acknowledgements against package, candidate, exam and attempt identities.
+- Added short-lived, one-use launch tokens; the browser return is navigation
+  only, while signed result callbacks remain authoritative and replay-safe.
+- Added AlignEx attempt-limit enforcement and a durable result-delivery outbox
+  with scheduled retries.
+- Added migrations and focused regression tests in both applications.
+- Verification:
+  - Academy assessment tests: 10 passed, 33 assertions.
+  - AlignEx package tests: 4 passed, 28 assertions.
+  - Academy full suite: 70 passed, 152 assertions.
+  - AlignEx full suite: 402 tests, 251 passed and 129 failed across broader
+    existing suites; an Adaptive test failure also reproduces in isolation.
+    These failures require separate triage and are not represented as a
+    successful full-suite check.
+  - Composer validation passed in both repositories; `git diff --check` passed
+    in both; AlignEx production build passed.
+- Live Academy-to-AlignEx candidate exam and callback round trip remains
+  unverified and requires both environments and matching integration settings.
+
+## 2026-12-11 - Prompt 11 certificates, communication, and reporting
+
+- Added configurable certificate templates, eligibility assessment, private
+  PDF generation with QR verification, financial waivers, revocation, and
+  reissue tracking.
+- Added audience-scoped in-app announcements, queued email delivery with
+  retries, recipient-owned read state, and an SMS provider interface without
+  vendor-specific credentials or delivery implementation.
+- Added permission-scoped dashboards, filtered/paginated enrolment reports,
+  formula-safe CSV exports, and role permissions.
+- Documented certificate eligibility and verification, communication
+  delivery/retry operations, report calculations/scopes, and security rules.
+- Verification:
+  - Prompt 11 feature tests: 16 passed, 74 assertions.
+  - Full Academy suite: 86 passed, 226 assertions.
+  - `vendor\bin\pint --dirty --format agent`: passed.
+  - `composer validate --strict`: passed.
+  - `npm.cmd run build`: passed; Vite reported a non-blocking optional
+    `fontaine` package warning for optimized font fallbacks.
+
+## 2026-12-11 - Prompt 12 end-to-end workflow integration
+
+- Connected student course registration, lesson/resource access, assignment
+  submission and instructor grading to offering-scoped learning workflows.
+- Added component-score entry and result submission, with locked-state checks,
+  independent approval, publication, and accurate correction history.
+- Hardened attendance marking with instructor ownership checks, batch
+  validation, transactional writes, and read-only existing marks in the UI.
+- Completed student invoice checkout, provider verification, automatic
+  invoice allocation, server-side return reconciliation, retryable
+  failed-payment states, and owner-scoped receipts. Provider signature checks
+  now reject missing secrets; provider API
+  failures remain visible for retry; verified references, decimal amounts and
+  currencies must match before reconciliation.
+- Prevented public admissions submissions from modifying existing applicant
+  profiles or disclosing existing application references. Added a unique
+  applicant-email constraint and race-safe creation. The migration normalizes
+  stored email casing and stops with an explicit error if legacy duplicate
+  addresses need reconciliation.
+- Added regression coverage for applicant privacy, payment callbacks and
+  failures, instructor offering isolation, and the Prompt 12 workflows.
+- Verification:
+  - Admissions focused tests: 10 passed, 23 assertions.
+  - Finance focused tests: 17 passed, 56 assertions.
+  - Learning focused tests: 13 passed, 31 assertions.
+  - Academic structure focused tests: 9 passed, 14 assertions.
+  - Full Academy suite: 110 passed, 310 assertions.
+  - `vendor\bin\pint --dirty --format agent` and `vendor\bin\pint --test`:
+    passed.
+  - `composer validate --strict`: passed.
+  - `npm.cmd run build`: passed with the optional `fontaine` warning.
+  - Staged and unstaged diff whitespace checks: passed.
+  - No non-test database was reset; live payment gateway certification remains
+    unverified.
+
+## Prompt 13 - Production hardening and go-live readiness
+
+- Replaced the custom `/up` route with Laravel's built-in health route and
+  registered readiness probes for database, cache, queue, and configured
+  storage. Added a failing-dependency regression test.
+- Added baseline global security headers, production-safe debug/session-cookie
+  defaults, generic and rate-limited password-reset responses, and a question
+  ownership check on local exam submissions.
+- Added the production readiness report, Ubuntu/Nginx deployment runbook,
+  backup/recovery procedure, operations guide, and release notes. Recorded
+  proposed recovery targets as unapproved assumptions and left infrastructure
+  owners/actions explicit.
+- Focused tests: 32 passed, 100 assertions. Full suite:
+  `php artisan test --compact`: 116 passed, 333 assertions.
+- Composer and npm audits reported no known advisories; Composer platform
+  requirements and strict manifest validation passed.
+- An isolated SQLite backup/restore rehearsal passed in 11.53 seconds. No
+  configured application database or user data was used.
+- Load testing against the temporary local development server did not
+  complete; no capacity claim is made. MySQL, production backups/restore,
+  TLS, payment/AlignEx live sandboxes, mail, PHP-FPM OPcache, privacy/legal
+  review, staff training, and operational ownership remain unverified or
+  blocked. Recommendation: **No-Go** pending those gates.
+- Updated the runbooks and test evidence. No deployment, production migration,
+  dependency change, or commit was performed.
+
+## Stage 14 — Pre-launch stabilization and SaaS-readiness assessment
+
+- Date: 2026-12-12
+- Agent/tool: AI assistant using Copilot SDK in VS Code; repository tools and PowerShell
+- Git branch and commit: `main`, baseline HEAD `d3fd23d`; no commit created
+- Objective: Review post-launch stabilization scope and assess a future SaaS transition without changing the single-academy product.
+- Scope completed: Confirmed that Prompt 13 remains No-Go and no production release/evidence exists; reviewed workflow code and regression coverage; recorded verified pre-launch blockers; assessed tenant boundaries and migration considerations.
+- Scope deferred: Production-log/support/feedback/performance review until a controlled production pilot; tenant model/database-strategy decision and implementation until academy requirements are validated.
+- Key files created/changed: `docs/SAAS_READINESS.md`, `docs/KNOWN_ISSUES.md`, `docs/ROADMAP.md`, `docs/OPERATIONS.md`, `docs/PRODUCTION_READINESS.md`, `docs/RELEASE_NOTES.md`, `docs/DECISIONS.md`, `docs/TESTING.md`, `README.md`.
+- Database migrations/schema changes: None.
+- Routes/permissions/events/jobs added: None.
+- Tests added: None; no production defect report was available to reproduce.
+- Commands executed: `php artisan test --compact tests/Feature/FinanceTest.php tests/Feature/AdmissionsTest.php tests/Feature/AcademicStructureTest.php tests/Feature/AssessmentTest.php tests/Feature/CertificatesTest.php tests/Feature/CommunicationTest.php`; `php artisan about --only=environment`; `git branch --show-current`; `git rev-parse --short HEAD`.
+- Test/build/static-analysis results: Focused workflow command passed: 63 tests, 191 assertions. Full suite, build, and static analysis were not run because this stage changes documentation only; Prompt 13's full suite result remains in `docs/TESTING.md`.
+- Manual verification performed: Read the Prompt 14 source; inspected current architecture, models/config, domain actions, and relevant feature test names; verified app environment is local, branch `main`, baseline HEAD `d3fd23d`; did not access production logs or personal records.
+- Security/privacy considerations: No student or production data was accessed. The current schema and permissions are single-academy and are not SaaS tenant isolation.
+- Documentation updated: Added the SaaS architecture assessment and known-issues register; updated roadmap, operations review procedure, readiness report, release notes, decisions, testing evidence, and README index.
+- Known defects and limitations: No confirmed post-launch defects exist because no production release occurred. Production blockers remain; email delivery is at-least-once and may duplicate under a provider/worker failure window.
+- Risks and dependencies: Production launch evidence, named operations/privacy owners, approved tenant requirements, and a real pilot are prerequisites to future stabilization/SaaS decisions.
+- Decision records added: Keep the v1 application single-academy; defer tenant implementation pending pilot evidence and isolation requirements.
+- Next stage: Close Prompt 13 go-live blockers and run an approved single-academy pilot; resume post-launch stabilization with privacy-safe operational evidence.
+- Completion status: Partial / Blocked — repository assessment and SaaS analysis are documented; post-launch stabilization cannot be completed before the first production release.
+
+## Stage 15 — Public website brand refresh
+
+- Date: 2026-12-12
+- Agent/tool: AI assistant using Copilot SDK in VS Code; PowerShell, repository tools, and integrated browser
+- Git branch and commit: `main`, baseline HEAD `d3fd23d`; no commit created
+- Objective: Apply the supplied KernelBridge image's colors and redesign the public welcome page for a technology education academy.
+- Scope completed: Sampled the image's dominant navy (`#011F5B`) and red (`#D00000`); added reusable brand colors and mapped existing indigo utilities to the navy palette; redesigned the public navigation, responsive welcome page sections, learning-pathway cards, student journey, application calls to action, and footer.
+- Scope not changed: Application routes, programme records, authentication behavior, and student learning workflows; the supplied image remained read-only and was not copied into the application.
+- Key files created/changed: `resources/css/app.css`, `resources/views/components/layouts/public.blade.php`, `resources/views/public/home.blade.php`, `docs/DECISIONS.md`.
+- Database migrations/schema changes: None.
+- Routes/permissions/events/jobs added: None.
+- Tests added: None; this was a presentation-only redesign.
+- Commands executed: `php artisan test --compact tests/Feature/FoundationTest.php`; `npm.cmd run build`; `git diff --check`.
+- Test/build/static-analysis results: Public-page feature tests passed, 6 tests and 21 assertions; Vite/Tailwind production build passed. Build emitted a warning that the optional `fontaine` font-fallback optimization package is unavailable.
+- Manual verification performed: Rendered the homepage in the integrated browser, confirmed programme navigation resolves to `#pathways`, sampled the computed navy color, and verified no horizontal overflow at a 390px viewport.
+- Security/privacy considerations: No personal or production data was accessed. Added a keyboard-visible skip-to-main-content link.
+- Documentation updated: Added the palette decision and this implementation record.
+- Known defects and limitations: No contact details were supplied; the footer links only to existing programme and portal routes.
+- Risks and dependencies: None introduced; the app's primary indigo utilities now resolve to the academy navy scale.
+- Decision records added: Use the uploaded brand's navy and red for the public website palette.
+- Next stage: Continue with the next requested product work.
+- Completion status: Complete.
+
+## Stage 18 — Navbar menu icons
+
+- Date: 2026-12-12
+- Agent/tool: AI assistant using Copilot SDK in VS Code; repository tools, PowerShell, and integrated browser
+- Git branch and commit: `main`, baseline HEAD `d3fd23d`; no commit created
+- Objective: Add appropriate icons to all public and role-specific navbar menus.
+- Scope completed: Added consistent decorative inline SVG icons to programme, learning, about, sign-in, apply, notification, student, instructor, administrator, and sign-out navigation items; retained all visible labels and route destinations.
+- Scope not changed: Routes, authorization, navigation behavior, footer links, or application flows.
+- Key files created/changed: `resources/views/components/layouts/public.blade.php`, `docs/DECISIONS.md`.
+- Database migrations/schema changes: None.
+- Routes/permissions/events/jobs added: None.
+- Tests added: None; this was a presentation-only navigation update.
+- Commands executed: `php artisan test --compact tests/Feature/FoundationTest.php`; `npm.cmd run build`; `git diff --check`.
+- Test/build/static-analysis results: Public-page feature tests passed, 6 tests and 21 assertions; Vite/Tailwind production build passed. Build emitted a warning that optional `fontaine` font-fallback optimization is unavailable.
+- Manual verification performed: Confirmed all five guest menu links render icons, labels and destinations remain intact, and the 390px mobile layout has no horizontal overflow; reviewed role-specific icons in the shared layout.
+- Security/privacy considerations: Icons are marked decorative so screen readers continue to use the unchanged text labels.
+- Documentation updated: Recorded the navbar icon convention and this implementation stage.
+- Known defects and limitations: None known.
+- Risks and dependencies: Inline SVG icons add no external package or font dependency.
+- Decision records added: Use decorative inline icons with visible labels for navbar links.
+- Next stage: Continue with the next requested product work.
+- Completion status: Complete.
+
+## Stage 17 — Clean guest sign-in
+
+- Date: 2026-12-12
+- Agent/tool: AI assistant using Copilot SDK in VS Code; repository tools, PowerShell, and integrated browser
+- Git branch and commit: `main`, baseline HEAD `d3fd23d`; no commit created
+- Objective: Fix invisible-until-focused login fields and provide a clean, logo-led sign-in page without public navigation or footer.
+- Scope completed: Added a guest layout with a centered card; moved sign-in into that layout; displayed the official academy logo in the card; gave both inputs explicit borders, white backgrounds, readable text, placeholders, and branded focus states.
+- Scope not changed: Login authentication, rate limiting, remember-me behavior, forgot-password route, or other guest/public pages.
+- Key files created/changed: `resources/views/components/layouts/guest.blade.php`, `resources/views/auth/login.blade.php`, `resources/views/livewire/auth/login.blade.php`, `docs/DECISIONS.md`.
+- Database migrations/schema changes: None.
+- Routes/permissions/events/jobs added: None.
+- Tests added: None; this is a presentation correction validated in the browser.
+- Commands executed: `php artisan test --compact tests/Feature/FoundationTest.php tests/Feature/IdentityTest.php`; `npm.cmd run build`; `git diff --check`.
+- Test/build/static-analysis results: Public and authentication feature tests passed, 17 tests and 52 assertions; Vite/Tailwind production build passed. Build emitted a warning that optional `fontaine` font-fallback optimization is unavailable.
+- Manual verification performed: Confirmed both inputs have visible borders and white backgrounds before focus; no header, navigation, or footer renders; official logo loads; 390px mobile viewport has no horizontal overflow.
+- Security/privacy considerations: Login validation and server-side authentication behavior were not changed.
+- Documentation updated: Added the guest sign-in layout decision and this implementation record.
+- Known defects and limitations: None known.
+- Risks and dependencies: The guest page uses the existing Tailwind brand palette and official public logo asset.
+- Decision records added: Use a minimal guest layout exclusively for sign-in.
+- Next stage: Continue with the next requested product work.
+- Completion status: Complete.
+
+## Stage 16 — Official academy logo
+
+- Date: 2026-12-12
+- Agent/tool: AI assistant using Copilot SDK in VS Code; PowerShell, repository tools, and integrated browser
+- Git branch and commit: `main`, baseline HEAD `d3fd23d`; no commit created
+- Objective: Use the supplied KernelBridge image as the official logo across the public site.
+- Scope completed: Copied the supplied JPEG unchanged to the public assets directory; used it in the shared public header, footer, welcome-page feature card, and generated certificates; aligned certificate border and heading colors with the brand navy.
+- Scope not changed: Logo artwork, image content, application workflows, or routes; original attachment remained read-only.
+- Key files created/changed: `public/images/kernelbridge-academy-logo.jpg`, `resources/views/components/layouts/public.blade.php`, `resources/views/public/home.blade.php`, `resources/views/certificates/pdf.blade.php`, `app/Domain/Certificates/CertificatePdfGenerator.php`, `tests/Feature/CertificatesTest.php`, `docs/DECISIONS.md`.
+- Database migrations/schema changes: None.
+- Routes/permissions/events/jobs added: None.
+- Tests added: Strengthened the certificate issuance feature test to verify a raster image is embedded in the generated PDF.
+- Commands executed: `php artisan test --compact tests/Feature/CertificatesTest.php tests/Feature/FoundationTest.php`; `vendor\bin\pint --dirty --format agent app\Domain\Certificates\CertificatePdfGenerator.php tests\Feature\CertificatesTest.php`; `npm.cmd run build`; `git diff --check`; `Copy-Item` with SHA-256 comparison of source and public asset.
+- Test/build/static-analysis results: Certificate and public-page feature tests passed, 13 tests and 51 assertions; targeted Pint and Vite/Tailwind production build passed. Build emitted a warning that optional `fontaine` font-fallback optimization is unavailable.
+- Manual verification performed: Confirmed source and copied asset SHA-256 hashes matched; verified the asset returns HTTP 200 as `image/jpeg` and all three public-page logo placements load at 250x198 in the browser.
+- Security/privacy considerations: No personal or production data was accessed. The supplied attachment was not modified.
+- Documentation updated: Updated the official academy identity decision and recorded this implementation stage.
+- Known defects and limitations: The supplied logo is a 250x198 JPEG with a white background; it is served unchanged and scaled to fit each presentation.
+- Risks and dependencies: The public site serves the logo as a static asset from `public/images`.
+- Decision records added: Use the supplied logo as the official academy brand mark across public layouts and certificates.
+- Next stage: Continue with the next requested product work.
+- Completion status: Complete.

@@ -3,9 +3,26 @@
 | Decision | Rationale |
 |---|---|
 | One academy, one application and database | Matches v1 scope and avoids premature multi-tenancy. |
+| The supplied KernelBridge mark is the official academy logo; its navy (`#011F5B`) and red (`#D00000`) are used across shared layouts and certificates | Keeps public pages and issued certificates aligned with the academy identity without adding a dependency or changing learning workflows. |
+| The sign-in page uses a minimal guest layout with the official logo inside the form card | Keeps authentication focused and visually separate from the public site's navigation and footer. |
+| Navbar links use decorative inline SVG icons alongside visible text labels | Improves menu scanning while preserving accessible names and avoiding an icon dependency. |
 | Modular monolith | Keeps domain boundaries clear with a single deployment. |
 | Programme -> Courses -> Lessons | Required academic hierarchy. |
 | One programme enrolment plus course-offering bridge | Prevents duplicate student accounts and supports hybrid delivery. |
 | Decimal money storage | Prevents floating-point financial errors. |
 | Livewire 4 and Flux UI | Approved UI stack, subject to verified package versions. |
 | Africa/Lagos and NGN defaults | Appropriate safe defaults for Nigeria. |
+| Reference records use status/archival | Prevents destructive removal of academic history. |
+| Grading bands preserve scale snapshots | Result processing in later stages must store the applied grade and scale data. |
+| AlignEx owns CBT delivery and scoring; Academy accepts results only through a signed, package-scoped callback | Browser returns are navigation-only; immutable package hashes, one-use launch tokens, replay protection and a durable AlignEx outbox protect the cross-platform lifecycle. |
+| Certificate templates use a configurable percentage threshold against published course results, submitted exam attempts, and required assignment grades | Keeps eligibility explainable and adjustable per academy/programme without weakening the mandatory-course completion gate. |
+| Public certificate verification stores only a hash of the QR token and displays limited learner details | Supports independent verification while protecting student identifiers and private PDF files. |
+| SMS delivery remains an interface until an SMS provider is selected | Avoids coupling the academy to an unapproved vendor or storing unused credentials. |
+| Enrolment CSV exports are identity-only and role-scoped | Supports operational reporting while excluding finance and unrelated student records. |
+| Public application email addresses are unique across applicant profiles; duplicate submissions do not disclose existing references | Prevents profile takeover and reference enumeration through the unauthenticated admissions form; a unique database constraint also closes concurrent submission races. |
+| Payment callbacks must match the initiated reference, exact decimal amount, and currency before allocation | Prevents mismatched provider transactions from changing invoice balances; stale successful checkouts remain visible for reconciliation. |
+| Password reset requests return a generic result and are rate-limited by email/IP and IP | Prevents account enumeration and reduces reset-email abuse without blocking all users behind an address-only key. |
+| `/up` uses Laravel's built-in health route and checks configured critical dependencies | Avoids shadowing framework boot health and gives monitors a non-diagnostic readiness signal for database, cache, queue, and primary storage. |
+| Production security headers are conservative and CSP remains a deployment gate | Apply broadly safe headers without breaking Livewire/Vite; enable a tested CSP only after its asset/nonce policy is verified. |
+| Backup RPO, RTO, and retention values are proposals pending academy approval | Prevents planning assumptions from being mistaken for configured or verified recovery commitments. |
+| Keep the product single-academy and defer tenant implementation until pilot evidence and isolation requirements are approved | The current schema, permissions, storage, integrations, and operations are not tenant-scoped; speculative tenant changes would destabilize the v1 product without validated requirements. |

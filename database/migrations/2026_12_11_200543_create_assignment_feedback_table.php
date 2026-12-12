@@ -1,0 +1,32 @@
+<?php
+
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
+
+return new class extends Migration
+{
+    /**
+     * Run the migrations.
+     */
+    public function up(): void
+    {
+        Schema::create('assignment_feedback', function (Blueprint $table) {
+            $table->id();
+            $table->foreignId('assignment_submission_id')->constrained()->restrictOnDelete();
+            $table->foreignId('instructor_id')->constrained('users')->restrictOnDelete();
+            $table->text('feedback')->nullable();
+            $table->decimal('grade', 5, 2)->nullable();
+            $table->decimal('maximum_grade', 5, 2)->nullable();
+            $table->timestamps();
+        });
+    }
+
+    /**
+     * Reverse the migrations.
+     */
+    public function down(): void
+    {
+        Schema::dropIfExists('assignment_feedback');
+    }
+};

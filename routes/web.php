@@ -1,24 +1,371 @@
 <?php
 
+use App\Domain\Assessments\Actions\AlignexHandshake;
+use App\Domain\Finance\Actions\ReconcilePayment;
+use App\Domain\Finance\Actions\StartInvoicePayment;
+use App\Domain\Finance\Providers\FlutterwaveProvider;
+use App\Domain\Finance\Providers\PaystackProvider;
+use App\Domain\Learning\Actions\EnrolmentLearningAccess;
+use App\Domain\Reporting\EnrolmentReportExport;
+use App\Models\AlignexExamPackage;
+use App\Models\Application;
+use App\Models\ApplicationDocument;
+use App\Models\Certificate;
+use App\Models\CourseResult;
+use App\Models\ExamDefinition;
+use App\Models\Invoice;
+use App\Models\LearningResource;
+use App\Models\Payment;
+use App\Models\StudentCourseEnrolment;
+use Illuminate\Foundation\Auth\EmailVerificationRequest;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Storage;
 
 Route::view('/', 'public.home')->name('home');
 Route::view('/programmes', 'public.programmes')->name('programmes.index');
-Route::view('/login', 'auth.login')->name('login');
-Route::get('/up', fn () => response()->json([
-    'status' => 'ok',
-    'service' => config('app.name'),
-    'timestamp' => now()->toIso8601String(),
-]))->name('health');
+Route::middleware('guest')->group(function () {
+    Route::get('/login', fn () => view('auth.login'))->name('login');
+    Route::get('/forgot-password', fn () => view('auth.forgot-password'))->name('password.request');
+    Route::get('/reset-password/{token}', fn (string $token) => view('auth.reset-password', ['token' => $token]))
+        ->name('password.reset');
+});
+Route::middleware('auth')->group(function () {
+    Route::get('/email/verify', fn () => view('auth.verify-email'))->name('verification.notice');
+    Route::get('/email/verify/{id}/{hash}', function (EmailVerificationRequest $request) {
+        $request->fulfill();
 
-Route::middleware('auth')->prefix('admin')->name('admin.')->group(function () {
-    Route::view('/', 'dashboard.placeholder')->name('dashboard');
+        return redirect()->route('home');
+    })->middleware('signed')->name('verification.verify');
+    Route::post('/email/verification-notification', function () {
+        request()->user()->sendEmailVerificationNotification();
+
+        return back()->with('status', 'verification-link-sent');
+    })->middleware('throttle:6,1')->name('verification.send');
+});
+Route::post('/logout', function () {
+    Auth::logout();
+    request()->session()->invalidate();
+    request()->session()->regenerateToken();
+
+    return redirect()->route('home');
+})->middleware('auth')->name('logout');
+Route::post('/webhooks/paystack', function (
+    Request $request,
+    ReconcilePayment $reconcilePayment,
+) {
+    $provider = new PaystackProvider;
+    if (! $provider->verifyWebhookSignature($request->getContent(), $request->headers->all())) {
+        abort(401);
+    }
+
+    $reference = (string) $request->input('data.reference', '');
+    if ($reference === '' || $request->input('event') !== 'charge.success') {
+        return response()->json(['status' => 'ignored']);
+    }
+    $payment = Payment::query()
+        ->where('provider', 'paystack')
+        ->where('provider_reference', $reference)
+        ->firstOrFail();
+    if ($payment->status === 'successful') {
+        return response()->json(['status' => 'successful']);
+    }
+    if ($payment->status === 'failed') {
+        return response()->json(['status' => 'failed']);
+    }
+    if (! in_array($payment->status, ['pending', 'superseded'], true)) {
+        return response()->json(['status' => 'failed'], 409);
+    }
+
+    $payment = $reconcilePayment->execute($payment);
+
+    return response()->json(['status' => $payment->status]);
+})->name('webhooks.paystack');
+
+Route::post('/webhooks/flutterwave', function (
+    Request $request,
+    ReconcilePayment $reconcilePayment,
+) {
+    $provider = new FlutterwaveProvider;
+    if (! $provider->verifyWebhookSignature($request->getContent(), $request->headers->all())) {
+        abort(401);
+    }
+
+    $reference = (string) $request->input('data.tx_ref', $request->input('data.id', ''));
+    $verifyReference = (string) $request->input('data.id', $reference);
+    if ($reference === '') {
+        return response()->json(['status' => 'ignored']);
+    }
+    $payment = Payment::query()
+        ->where('provider', 'flutterwave')
+        ->where('provider_reference', $reference)
+        ->firstOrFail();
+    if ($payment->status === 'successful') {
+        return response()->json(['status' => 'successful']);
+    }
+    if ($payment->status === 'failed') {
+        return response()->json(['status' => 'failed']);
+    }
+    if (! in_array($payment->status, ['pending', 'superseded'], true)) {
+        return response()->json(['status' => 'failed'], 409);
+    }
+
+    $payment = $reconcilePayment->execute($payment, $verifyReference);
+
+    return response()->json(['status' => $payment->status]);
+})->name('webhooks.flutterwave');
+
+Route::post('/webhooks/alignex/results', function (Request $request) {
+    $handshake = app(AlignexHandshake::class);
+    $body = $request->getContent();
+    if (! $handshake->verifySignature($body, $request->header('X-KernelBridge-Signature'))) {
+        abort(401);
+    }
+
+    $payload = json_decode($body, true);
+    if (! is_array($payload) || empty($payload['event_id'])) {
+        abort(422);
+    }
+
+    $handshake->receiveResult($payload);
+
+    return response()->json(['status' => 'received']);
+})->name('webhooks.alignex.results');
+
+Route::get('/admissions/applications/{reference}', function (string $reference) {
+    $application = Application::query()
+        ->with(['programme', 'session'])
+        ->where('reference', $reference)
+        ->firstOrFail();
+
+    return view('public.application-status', ['application' => $application]);
+})->middleware('throttle:10,1')->name('admissions.application-status');
+
+Route::get('/certificates/verify/{token}', function (string $token) {
+    abort_unless(preg_match('/^[a-f0-9]{64}$/', $token) === 1, 404);
+    $certificate = Certificate::query()
+        ->with(['studentEnrolment.student.user', 'studentEnrolment.programme'])
+        ->where('verification_token_hash', hash('sha256', $token))
+        ->firstOrFail();
+
+    return view('certificates.verify', [
+        'certificate' => $certificate,
+        'isValid' => $certificate->status === 'issued',
+    ]);
+})->middleware('throttle:10,1')->name('certificates.verify');
+
+Route::get('/certificates/{certificate}/download', function (Certificate $certificate) {
+    $user = auth()->user();
+    $isOwner = $certificate->studentEnrolment()
+        ->whereHas('student', fn ($query) => $query->where('user_id', $user->id))
+        ->exists();
+    abort_unless(
+        $certificate->status === 'issued'
+            && ($user->hasPermissionTo('certificates.view') || $isOwner),
+        403,
+    );
+
+    return Storage::disk($certificate->pdf_disk)
+        ->download($certificate->pdf_path, $certificate->certificate_number.'.pdf');
+})->middleware(['auth', 'active'])->name('certificates.download');
+
+Route::view('/notifications', 'shared.notifications')
+    ->middleware(['auth', 'active'])
+    ->name('notifications.index');
+
+Route::get('/reports/enrolments.csv', function (Request $request, EnrolmentReportExport $export) {
+    return $export->response(auth()->user(), $request->query());
+})->middleware(['auth', 'active'])->name('reports.enrolments.export');
+
+Route::get('/admissions/documents/{document}', function (ApplicationDocument $document) {
+    abort_unless(auth()->user()?->hasPermissionTo('admissions.documents.download'), 403);
+
+    return Storage::disk($document->disk)->download($document->path, $document->original_name);
+})->middleware(['auth', 'active'])->name('admissions.documents.download');
+
+Route::get('/learning/resources/{resource}', function (LearningResource $resource) {
+    abort_unless(auth()->check(), 403);
+
+    $courseEnrolment = StudentCourseEnrolment::query()
+        ->with(['studentEnrolment.student', 'offering'])
+        ->findOrFail((int) request()->query('enrolment'));
+
+    app(EnrolmentLearningAccess::class)
+        ->canDownloadResource(auth()->user(), $courseEnrolment, $resource);
+
+    return Storage::disk($resource->disk)->download($resource->path, $resource->original_name);
+})->middleware(['auth', 'active'])->name('learning.resources.download');
+
+Route::middleware(['auth', 'active', 'role:Super Admin|Academy Admin|Admissions Officer|Registrar|Finance Officer'])->prefix('admin')->name('admin.')->group(function () {
+    Route::view('/', 'reports.dashboard')->name('dashboard');
+    Route::get('/audit', fn () => view('admin.audit'))->middleware('permission:audit.view')->name('audit');
+    Route::view('/academy/configuration', 'admin.academy-configuration')
+        ->middleware('permission:academics.configuration.manage')
+        ->name('academy.configuration');
+    Route::view('/admissions', 'admin.admissions')
+        ->middleware('permission:admissions.view')
+        ->name('admissions');
+    Route::view('/academics', 'admin.academics')
+        ->middleware('permission:academics.structure.manage')
+        ->name('academics');
+    Route::view('/results', 'admin.results')
+        ->middleware('permission:academics.results.approve')
+        ->name('results');
+    Route::post('/assessments/exams/{exam}/alignex-sync', function (
+        ExamDefinition $exam,
+        AlignexHandshake $handshake,
+    ) {
+        $handshake->syncExam($exam);
+
+        return back()->with('status', 'AlignEx exam synchronized.');
+    })->middleware('permission:academics.results.approve')->name('assessments.alignex-sync');
+    Route::view('/certificates', 'admin.certificates')
+        ->middleware('permission:certificates.view')
+        ->name('certificates');
+    Route::view('/communications', 'admin.communications')
+        ->middleware('permission:communication.announcements.manage')
+        ->name('communications');
+    Route::view('/reports', 'reports.dashboard')->name('reports');
 });
 
-Route::middleware('auth')->prefix('instructor')->name('instructor.')->group(function () {
-    Route::view('/', 'dashboard.placeholder')->name('dashboard');
+Route::middleware(['auth', 'active', 'role:Instructor|Super Admin|Academy Admin'])->prefix('instructor')->name('instructor.')->group(function () {
+    Route::view('/', 'reports.dashboard')->name('dashboard');
+    Route::view('/reports', 'reports.dashboard')->name('reports');
+    Route::view('/attendance', 'instructor.attendance')
+        ->middleware('permission:attendance.mark')
+        ->name('attendance');
+    Route::view('/learning', 'instructor.learning')
+        ->middleware('permission:learning.manage')
+        ->name('learning');
 });
 
-Route::middleware('auth')->prefix('student')->name('student.')->group(function () {
-    Route::view('/', 'dashboard.placeholder')->name('dashboard');
+Route::middleware(['auth', 'active', 'role:Student|Super Admin|Academy Admin'])->prefix('student')->name('student.')->group(function () {
+    Route::view('/', 'reports.dashboard')->name('dashboard');
+    Route::view('/learning', 'student.learning')->name('learning');
+    Route::view('/finance', 'student.finance')->name('finance');
+    Route::post('/invoices/{invoice}/checkout', function (
+        Invoice $invoice,
+        StartInvoicePayment $startPayment,
+    ) {
+        return redirect()->away($startPayment->execute(auth()->user(), $invoice));
+    })->name('invoices.checkout');
+    Route::get('/payments/{payment}/return', function (
+        Payment $payment,
+        Request $request,
+        ReconcilePayment $reconcilePayment,
+    ) {
+        $payment = Payment::query()
+            ->whereKey($payment->id)
+            ->whereHas('studentEnrolment.student', fn ($query) => $query->where('user_id', auth()->id()))
+            ->firstOrFail();
+        $verificationReference = $payment->provider === 'flutterwave'
+            ? (string) $request->query('transaction_id', $request->query('id', $payment->provider_reference))
+            : $payment->provider_reference;
+        $payment = $reconcilePayment->execute($payment, $verificationReference);
+
+        return redirect()->route('student.finance')->with(
+            'status',
+            match ($payment->status) {
+                'successful' => 'Your payment has been confirmed.',
+                'failed' => 'The payment could not be completed. You can try again.',
+                default => 'Your payment is awaiting provider confirmation. Refresh this page shortly.',
+            },
+        );
+    })->name('payments.return');
+    Route::get('/payments/{payment}/receipt', function (Payment $payment) {
+        $payment = Payment::query()
+            ->with(['invoice.items', 'allocations'])
+            ->whereKey($payment->id)
+            ->where('status', 'successful')
+            ->whereNotNull('invoice_id')
+            ->whereHas('studentEnrolment.student', fn ($query) => $query->where('user_id', auth()->id()))
+            ->firstOrFail();
+
+        return view('student.payment-receipt', ['payment' => $payment]);
+    })->name('payments.receipt');
+    Route::get('/certificates', function () {
+        $certificates = Certificate::query()
+            ->with(['template', 'studentEnrolment.programme'])
+            ->whereHas('studentEnrolment.student', fn ($query) => $query->where('user_id', auth()->id()))
+            ->latest('id')
+            ->paginate(15);
+
+        return view('student.certificates', ['certificates' => $certificates]);
+    })->name('certificates');
+    Route::view('/reports', 'reports.dashboard')->name('reports');
+    Route::post('/assessments/{exam}/attempt', function (
+        ExamDefinition $exam,
+        AlignexHandshake $handshake,
+    ) {
+        $studentEnrolment = StudentCourseEnrolment::query()
+            ->with('studentEnrolment.student')
+            ->where('course_offering_id', $exam->course_offering_id)
+            ->whereHas('studentEnrolment.student', fn ($query) => $query->where('user_id', auth()->id()))
+            ->where('status', 'active')
+            ->firstOrFail();
+
+        $package = $handshake->prepareCandidatePackage($exam, $studentEnrolment);
+        $package = $handshake->confirmCandidatePackage($package);
+
+        if (! $package->launch_url) {
+            abort(502, 'AlignEx did not return an exam launch URL.');
+        }
+
+        return redirect()->away($package->launch_url);
+    })->name('assessments.attempt');
+
+    Route::get('/assessments/{exam}/return', function (
+        Request $request,
+        ExamDefinition $exam,
+    ) {
+        $payload = $request->query();
+        unset($payload['t'], $payload['v1']);
+        $rawPayload = http_build_query($payload, '', '&', PHP_QUERY_RFC3986);
+        $secret = (string) config('alignex.integration_secret');
+        $signature = (string) $request->query('v1');
+        $timestamp = (string) $request->query('t');
+
+        if ($secret === '' || ! preg_match('/^\d+$/', $timestamp)
+            || ! preg_match('/^[a-f0-9]{64}$/', $signature)
+            || abs(time() - (int) $timestamp) > 300
+            || ! hash_equals(hash_hmac('sha256', $timestamp.'.'.$rawPayload, $secret), $signature)) {
+            abort(401);
+        }
+
+        $package = AlignexExamPackage::query()
+            ->where('package_id', (string) ($payload['package_id'] ?? ''))
+            ->where('exam_definition_id', $exam->id)
+            ->whereHas('studentCourseEnrolment.studentEnrolment.student', fn ($query) => $query->where('user_id', auth()->id()))
+            ->firstOrFail();
+
+        abort_unless(
+            $package->alignex_attempt_id === (string) ($payload['attempt_id'] ?? '')
+                && $package->alignex_exam_id === (string) ($payload['exam_id'] ?? '')
+                && $package->alignex_candidate_id === (string) ($payload['candidate_id'] ?? ''),
+            401,
+        );
+
+        return redirect()->route('student.assessments.result', [
+            'exam' => $exam->id,
+        ])->with(
+            'status',
+            $package->status === 'submitted'
+                ? 'Exam submitted. Your AlignEx result has been received.'
+                : 'Exam submitted. Your result is being received from AlignEx.',
+        );
+    })->name('assessments.return');
+
+    Route::get('/assessments/{exam}/result', function (ExamDefinition $exam) {
+        $courseResult = CourseResult::query()
+            ->whereHas('studentCourseEnrolment.studentEnrolment.student', fn ($query) => $query->where('user_id', auth()->id()))
+            ->where('alignex_exam_id', $exam->alignex_exam_id)
+            ->latest('id')
+            ->first();
+
+        return view('student.assessment-result', [
+            'exam' => $exam,
+            'courseResult' => $courseResult,
+        ]);
+    })->name('assessments.result');
 });
