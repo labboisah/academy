@@ -21,7 +21,7 @@
                 wire:model="email"
                 autocomplete="username"
                 placeholder="you@example.com"
-                class="mt-2 block w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-brand-ink shadow-sm outline-none transition placeholder:text-slate-400 focus:border-brand-navy focus:ring-4 focus:ring-brand-navy/10"
+                class="mt-2"
                 required
             >
             @error('email')
@@ -37,7 +37,7 @@
                 wire:model="password"
                 autocomplete="current-password"
                 placeholder="Enter your password"
-                class="mt-2 block w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-brand-ink shadow-sm outline-none transition placeholder:text-slate-400 focus:border-brand-navy focus:ring-4 focus:ring-brand-navy/10"
+                class="mt-2"
                 required
             >
             @error('password')

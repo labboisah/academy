@@ -13,7 +13,9 @@ class FoundationTest extends TestCase
 
     public function test_public_pages_are_available(): void
     {
-        $this->get('/')->assertOk();
+        $this->get('/')
+            ->assertOk()
+            ->assertSee('Home');
         $this->get('/programmes')->assertOk();
     }
 

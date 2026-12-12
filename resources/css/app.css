@@ -27,3 +27,26 @@
     --color-indigo-900: #001337;
     --color-indigo-950: #000b22;
 }
+
+@layer base {
+    input:not([type='checkbox']):not([type='radio']):not([type='hidden']):not([type='button']):not([type='submit']):not([type='reset']):not([type='image']),
+    select,
+    textarea {
+        @apply block min-h-10 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm leading-5 text-brand-ink shadow-sm transition;
+    }
+
+    input:not([type='checkbox']):not([type='radio']):not([type='hidden']):not([type='button']):not([type='submit']):not([type='reset']):not([type='image']):focus,
+    select:focus,
+    textarea:focus {
+        @apply border-brand-navy outline-none ring-4 ring-brand-navy/10;
+    }
+
+    input::placeholder,
+    textarea::placeholder {
+        @apply text-slate-400;
+    }
+
+    textarea {
+        @apply min-h-24 resize-y;
+    }
+}

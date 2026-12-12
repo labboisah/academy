@@ -19,32 +19,32 @@
             <h2 class="text-xl font-semibold">Create a certificate template</h2>
             <form wire:submit="createTemplate" class="mt-5 grid gap-4 md:grid-cols-2">
                 <label class="grid gap-1 text-sm font-medium">Template name
-                    <input wire:model="templateName" required maxlength="120" class="rounded-lg border-slate-300">
+                    <input wire:model="templateName" required maxlength="120" class="border-slate-300">
                 </label>
                 <label class="grid gap-1 text-sm font-medium">Certificate title
-                    <input wire:model="templateTitle" required maxlength="160" class="rounded-lg border-slate-300">
+                    <input wire:model="templateTitle" required maxlength="160" class="border-slate-300">
                 </label>
                 <label class="grid gap-1 text-sm font-medium md:col-span-2">Certificate text
-                    <textarea wire:model="templateBody" required rows="3" maxlength="5000" class="rounded-lg border-slate-300"></textarea>
+                    <textarea wire:model="templateBody" required rows="3" maxlength="5000" class="border-slate-300"></textarea>
                     <span class="font-normal text-slate-500">Placeholders: {student_name}, {programme}, {certificate_number}, {issued_on}.</span>
                 </label>
                 <label class="grid gap-1 text-sm font-medium">Signatory name
-                    <input wire:model="signatoryName" required maxlength="120" class="rounded-lg border-slate-300">
+                    <input wire:model="signatoryName" required maxlength="120" class="border-slate-300">
                 </label>
                 <label class="grid gap-1 text-sm font-medium">Signatory title
-                    <input wire:model="signatoryTitle" required maxlength="120" class="rounded-lg border-slate-300">
+                    <input wire:model="signatoryTitle" required maxlength="120" class="border-slate-300">
                 </label>
                 <label class="grid gap-1 text-sm font-medium">Programme (optional)
-                    <select wire:model="programmeId" class="rounded-lg border-slate-300">
+                    <select wire:model="programmeId" class="border-slate-300">
                         <option value="">All programmes</option>
                         @foreach ($programmes as $programme)<option value="{{ $programme->id }}">{{ $programme->name }}</option>@endforeach
                     </select>
                 </label>
                 <label class="grid gap-1 text-sm font-medium">Passing score (%)
-                    <input wire:model="passingScore" type="number" min="0" max="100" step="0.01" required class="rounded-lg border-slate-300">
+                    <input wire:model="passingScore" type="number" min="0" max="100" step="0.01" required class="border-slate-300">
                 </label>
                 <label class="grid gap-1 text-sm font-medium">Minimum attendance (%) (optional)
-                    <input wire:model="attendanceMinimum" type="number" min="0" max="100" step="0.01" class="rounded-lg border-slate-300">
+                    <input wire:model="attendanceMinimum" type="number" min="0" max="100" step="0.01" class="border-slate-300">
                 </label>
                 <div class="grid gap-2 md:col-span-2">
                     <label class="flex items-center gap-2"><input wire:model="requiresFinancialClearance" type="checkbox" class="rounded border-slate-300"> Require financial clearance or an authorized waiver</label>
@@ -60,7 +60,7 @@
             <h2 class="text-xl font-semibold">Issue certificate</h2>
             <form wire:submit="issue" class="mt-5 grid gap-4 md:grid-cols-2">
                 <label class="grid gap-1 text-sm font-medium">Student enrolment
-                    <select wire:model="studentEnrolmentId" required class="rounded-lg border-slate-300">
+                    <select wire:model="studentEnrolmentId" required class="border-slate-300">
                         <option value="">Select an active enrolment</option>
                         @foreach ($enrolments as $enrolment)
                             <option value="{{ $enrolment->id }}">{{ $enrolment->student->student_number }} — {{ $enrolment->student->user->name }} — {{ $enrolment->programme->name }} ({{ $enrolment->session->name }})</option>
@@ -68,7 +68,7 @@
                     </select>
                 </label>
                 <label class="grid gap-1 text-sm font-medium">Template
-                    <select wire:model="templateId" required class="rounded-lg border-slate-300">
+                    <select wire:model="templateId" required class="border-slate-300">
                         <option value="">Select a template</option>
                         @foreach ($templates as $template)<option value="{{ $template->id }}">{{ $template->name }}</option>@endforeach
                     </select>
@@ -84,26 +84,26 @@
             <form wire:submit="waive" class="grid content-start gap-4 rounded-xl border border-slate-200 bg-white p-6">
                 <h2 class="text-xl font-semibold">Record a financial waiver</h2>
                 <label class="grid gap-1 text-sm font-medium">Student enrolment
-                    <select wire:model="waiverEnrolmentId" required class="rounded-lg border-slate-300">
+                    <select wire:model="waiverEnrolmentId" required class="border-slate-300">
                         <option value="">Select enrolment</option>
                         @foreach ($enrolments as $enrolment)<option value="{{ $enrolment->id }}">{{ $enrolment->student->student_number }} — {{ $enrolment->student->user->name }}</option>@endforeach
                     </select>
                 </label>
                 <label class="grid gap-1 text-sm font-medium">Reason
-                    <textarea wire:model="waiverReason" required maxlength="1000" rows="3" class="rounded-lg border-slate-300"></textarea>
+                    <textarea wire:model="waiverReason" required maxlength="1000" rows="3" class="border-slate-300"></textarea>
                 </label>
                 <button type="submit" class="w-fit rounded-lg border border-slate-300 px-4 py-2 font-semibold">Record waiver</button>
             </form>
             <form wire:submit="revoke" class="grid content-start gap-4 rounded-xl border border-slate-200 bg-white p-6">
                 <h2 class="text-xl font-semibold">Revoke an issued certificate</h2>
                 <label class="grid gap-1 text-sm font-medium">Issued certificate
-                    <select wire:model="revocationCertificateId" required class="rounded-lg border-slate-300">
+                    <select wire:model="revocationCertificateId" required class="border-slate-300">
                         <option value="">Select certificate</option>
                         @foreach ($certificates->where('status', 'issued') as $certificate)<option value="{{ $certificate->id }}">{{ $certificate->certificate_number }} — {{ $certificate->studentEnrolment->student->user->name }}</option>@endforeach
                     </select>
                 </label>
                 <label class="grid gap-1 text-sm font-medium">Revocation reason
-                    <textarea wire:model="revocationReason" required maxlength="1000" rows="3" class="rounded-lg border-slate-300"></textarea>
+                    <textarea wire:model="revocationReason" required maxlength="1000" class="border-slate-300"></textarea>
                 </label>
                 <button type="submit" class="w-fit rounded-lg bg-red-700 px-4 py-2 font-semibold text-white hover:bg-red-800">Revoke certificate</button>
             </form>

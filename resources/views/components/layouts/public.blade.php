@@ -24,6 +24,12 @@
                 </span>
             </a>
             <div class="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm font-semibold text-slate-600">
+                <a href="{{ route('home') }}" class="inline-flex items-center gap-1.5 whitespace-nowrap transition hover:text-brand-navy">
+                    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="size-4 shrink-0" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="m3 10 9-7 9 7M5 9v12h14V9M9 21v-6h6v6"></path>
+                    </svg>
+                    <span>Home</span>
+                </a>
                 <a href="{{ route('home') }}#pathways" class="inline-flex items-center gap-1.5 whitespace-nowrap transition hover:text-brand-navy">
                     <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="size-4 shrink-0" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
                         <path d="M12 7v14m0-14C10 5 7 4 3 4v13c4 0 7 1 9 4m0-14c2-2 5-3 9-3v13c-4 0-7 1-9 4"></path>

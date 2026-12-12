@@ -12,16 +12,16 @@
     @endif
     <form wire:submit="applyFilters" class="grid gap-4 rounded-xl border border-slate-200 bg-white p-5 md:grid-cols-4">
         <label class="grid gap-1 text-sm font-medium">From
-            <input type="date" wire:model="from" class="rounded-lg border-slate-300">
+            <input type="date" wire:model="from" class="border-slate-300">
         </label>
         <label class="grid gap-1 text-sm font-medium">To
-            <input type="date" wire:model="to" class="rounded-lg border-slate-300">
+            <input type="date" wire:model="to" class="border-slate-300">
         </label>
         <label class="grid gap-1 text-sm font-medium">Programme
-            <select wire:model="programmeId" class="rounded-lg border-slate-300"><option value="">All programmes</option>@foreach ($programmes as $programme)<option value="{{ $programme->id }}">{{ $programme->name }}</option>@endforeach</select>
+            <select wire:model="programmeId" class="border-slate-300"><option value="">All programmes</option>@foreach ($programmes as $programme)<option value="{{ $programme->id }}">{{ $programme->name }}</option>@endforeach</select>
         </label>
         <label class="grid gap-1 text-sm font-medium">Academic session
-            <select wire:model="sessionId" class="rounded-lg border-slate-300"><option value="">All sessions</option>@foreach ($sessions as $session)<option value="{{ $session->id }}">{{ $session->name }}</option>@endforeach</select>
+            <select wire:model="sessionId" class="border-slate-300"><option value="">All sessions</option>@foreach ($sessions as $session)<option value="{{ $session->id }}">{{ $session->name }}</option>@endforeach</select>
         </label>
         <p class="text-sm text-slate-500 md:col-span-4">Filters apply to the displayed summaries and enrolment register.</p>
         <button type="submit" wire:loading.attr="disabled" wire:target="applyFilters" class="w-fit rounded-lg bg-indigo-700 px-4 py-2 font-semibold text-white disabled:opacity-60 md:col-span-4">

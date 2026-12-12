@@ -417,6 +417,28 @@
 - Next stage: Continue with the next requested product work.
 - Completion status: Complete.
 
+## Stage 21 — Home navigation icon and compact form controls
+
+- Date: 2026-12-12
+- Agent/tool: AI assistant using Copilot SDK in VS Code; repository tools, PowerShell and integrated browser
+- Git branch and commit: `main`, baseline HEAD `4cf3c91`; no commit created
+- Objective: Add a Home navigation icon and reduce login field size while applying a consistent style to native form controls throughout the website.
+- Scope completed: Added a visible Home link with a decorative house SVG. Added shared compact styling for text inputs, selects and textareas, excluded checkboxes and button controls, and removed the larger login-specific padding. Aligned existing large-radius field variants to the common radius.
+- Scope not changed: Form validation, field types, checkbox sizing, authentication behavior, or application workflows.
+- Key files created/changed: `resources/css/app.css`, `resources/views/components/layouts/public.blade.php`, `resources/views/livewire/auth/login.blade.php`, `resources/views/livewire/admin/certificate-manager.blade.php`, `resources/views/livewire/admin/communication-manager.blade.php`, `resources/views/livewire/shared/reports-dashboard.blade.php`, `tests/Feature/FoundationTest.php`, `docs/DECISIONS.md`.
+- Database migrations/schema changes: None.
+- Routes/permissions/events/jobs added: None.
+- Tests added: Added a public-page assertion that the Home navigation link is rendered.
+- Commands executed: `vendor\bin\pint --dirty --format agent`; `php artisan test --compact tests\Feature\FoundationTest.php tests\Feature\IdentityTest.php`; `npm.cmd run build -- --outDir C:\Users\HOMEPC\AppData\Local\Temp\academy-portal-build-validation-84fcc702e9e3 --emptyOutDir`; `git diff --check`.
+- Test/build/static-analysis results: Pint passed; public and authentication feature tests passed, 17 tests and 53 assertions; Vite production build passed in a temporary output directory. The optional `fontaine` fallback optimization warning remains.
+- Manual verification performed: Browser checks confirmed one Home icon, no horizontal overflow at a 375px viewport, and 40px-high login/application fields with 14px text, 8px vertical padding and a consistent 6px radius. Temporary Vite server and manifest artifacts were cleaned up; the existing `public/build/` output was preserved.
+- Security/privacy considerations: No authentication or server-side form behavior changed.
+- Known defects and limitations: None known.
+- Risks and dependencies: Shared styling intentionally excludes checkbox, radio, hidden and button controls from text-field sizing.
+- Decision records added: Use a visible icon-labelled Home link and a shared compact baseline for native text form controls.
+- Next stage: None; this UI refinement is complete.
+- Completion status: Complete.
+
 ## Stage 20 — Foreign-key-safe AlignEx index replacement
 
 - Date: 2026-12-12

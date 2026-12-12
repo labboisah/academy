@@ -13,13 +13,13 @@
     <form wire:submit="publish" class="grid gap-4 rounded-xl border border-slate-200 bg-white p-6 md:grid-cols-2">
         <h2 class="text-xl font-semibold md:col-span-2">New announcement</h2>
         <label class="grid gap-1 text-sm font-medium md:col-span-2">Title
-            <input wire:model="title" required maxlength="160" class="rounded-lg border-slate-300">
+            <input wire:model="title" required maxlength="160" class="border-slate-300">
         </label>
         <label class="grid gap-1 text-sm font-medium md:col-span-2">Message
-            <textarea wire:model="body" required maxlength="10000" rows="5" class="rounded-lg border-slate-300"></textarea>
+            <textarea wire:model="body" required maxlength="10000" rows="5" class="border-slate-300"></textarea>
         </label>
         <label class="grid gap-1 text-sm font-medium">Audience
-            <select wire:model.live="audienceType" class="rounded-lg border-slate-300">
+            <select wire:model.live="audienceType" class="border-slate-300">
                 <option value="all">All active users</option>
                 <option value="students">Students</option>
                 <option value="instructors">Instructors</option>
@@ -29,14 +29,14 @@
         </label>
         @if ($audienceType === 'programme')
             <label class="grid gap-1 text-sm font-medium">Programme
-                <select wire:model="audienceValue" required class="rounded-lg border-slate-300">
+                <select wire:model="audienceValue" required class="border-slate-300">
                     <option value="">Select programme</option>
                     @foreach ($programmes as $programme)<option value="{{ $programme->id }}">{{ $programme->name }}</option>@endforeach
                 </select>
             </label>
         @elseif ($audienceType === 'role')
             <label class="grid gap-1 text-sm font-medium">Role
-                <select wire:model="audienceValue" required class="rounded-lg border-slate-300">
+                <select wire:model="audienceValue" required class="border-slate-300">
                     <option value="">Select role</option>
                     @foreach ($roles as $role)<option value="{{ $role->name }}">{{ $role->name }}</option>@endforeach
                 </select>
