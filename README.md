@@ -28,12 +28,18 @@ platform for hybrid physical and online education.
 
 ```powershell
 Copy-Item .env.example .env
-php artisan key:generate
-php artisan migrate
 composer install
 npm.cmd install
+php artisan key:generate
+php artisan migrate
+php artisan db:seed
 npm.cmd run dev
 ```
+
+Before seeding, set `ACADEMY_ADMIN_EMAIL` and a unique
+`ACADEMY_ADMIN_PASSWORD` of at least 8 characters in `.env`. The seeder
+creates the initial Super Admin without resetting an existing account's
+password.
 
 For SQLite-only local development, keep `DB_CONNECTION=sqlite` and create
 `database/database.sqlite` if needed. Production must use MySQL.

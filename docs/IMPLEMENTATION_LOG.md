@@ -399,6 +399,44 @@
   application fees/currencies, programme assignments, module tuition, and
   Flutterwave secrets/webhook settings. Live gateway certification and
   production payment verification remain untested.
+
+## 2026-12-13 - Seed initial programme families
+
+- Added idempotent family records for Web Development, Data Analysis, Computer
+  Appreciation, and Computer for Kids, and included the seeder in
+  `DatabaseSeeder`.
+- As no prices or programme mappings were supplied, new records use a zero
+  fee placeholder and inactive status. Configure each family before making it
+  available to applicants. Existing administrator pricing and status are
+  preserved on repeated seeding.
+- Verification:
+  - Programme-family seeder feature test: 1 passed, 8 assertions.
+  - `vendor/bin/pint --dirty --format agent`: passed.
+
+## 2026-12-13 - Secure Super Admin bootstrap and configuration dashboard
+
+- Replaced the hard-coded admin password and invalid `Admin` role assignment
+  with an environment-configured, idempotent Super Admin seeder. Existing
+  passwords are not reset, and inactive configured accounts are not silently
+  reactivated.
+- Added the admin bootstrap settings to `.env.example` and documented the
+  initial `php artisan db:seed` setup.
+- Replaced the admin landing route with a permission-aware configuration
+  dashboard for academy profile/settings, admissions pricing, academic
+  structure, review, outcomes, audit history, and existing reports. Added a
+  staff navigation link while keeping secret credentials out of the database.
+- Verification:
+  - Full Laravel suite: 130 passed, 440 assertions.
+  - `composer validate --strict`: passed.
+  - `vendor/bin/pint --dirty --format agent` and `vendor/bin/pint --test`:
+    passed.
+  - `npm.cmd run build`: passed; Vite reported the optional `fontaine` package
+    warning for optimized font fallbacks.
+  - `git diff --check`: passed; Git reported a README line-ending
+    normalization warning.
+- The database seeder was not run against the configured database because no
+  admin password was provided in this task. Set the bootstrap credentials in
+  `.env` or the deployment secret store, then run `php artisan db:seed`.
 - Updated the runbooks and test evidence. No deployment, production migration,
   dependency change, or commit was performed.
 

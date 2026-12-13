@@ -1,0 +1,89 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\User;
+use Database\Seeders\RolePermissionSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+class AdminDashboardTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_super_admin_can_open_the_configuration_dashboard(): void
+    {
+        $this->seed(RolePermissionSeeder::class);
+        $admin = User::factory()->create(['status' => 'active']);
+        $admin->assignRole('Super Admin');
+
+        $this->actingAs($admin)
+            ->get(route('admin.dashboard'))
+            ->assertOk()
+            ->assertSeeText('Academy configuration and management')
+            ->assertSee(route('admin.academy.configuration'))
+            ->assertSee(route('admin.admissions.setup'))
+            ->assertSee(route('admin.academics'))
+            ->assertSeeText('Academy overview')
+            ->assertSee('aria-label="Workspace navigation"', false)
+            ->assertDontSee('id="site-footer"', false)
+            ->assertSeeText('Administration')
+            ->assertSeeText('Configuration')
+            ->assertSeeText('Finance')
+            ->assertSeeText('Staff')
+            ->assertSeeText('Students');
+    }
+
+    public function test_student_navigation_shows_finance_and_student_menus_without_staff_or_admin_links(): void
+    {
+        $this->seed(RolePermissionSeeder::class);
+        $student = User::factory()->create(['status' => 'active']);
+        $student->assignRole('Student');
+
+        $this->actingAs($student)
+            ->get(route('student.dashboard'))
+            ->assertOk()
+            ->assertSeeText('Finance')
+            ->assertSeeText('Students')
+            ->assertSee(route('student.finance'))
+            ->assertSee(route('admissions.applications'))
+            ->assertDontSee(route('admin.dashboard'))
+            ->assertDontSee(route('instructor.learning'));
+    }
+
+    public function test_guest_layout_keeps_the_public_footer(): void
+    {
+        $this->get(route('home'))
+            ->assertOk()
+            ->assertSee('id="site-footer"', false)
+            ->assertSee('aria-label="Main navigation"', false);
+    }
+
+    public function test_authenticated_welcome_page_keeps_public_layout_without_workspace_sidebar(): void
+    {
+        $user = User::factory()->create(['status' => 'active']);
+
+        $this->actingAs($user)
+            ->get(route('home'))
+            ->assertOk()
+            ->assertSeeText('Build digital skills.')
+            ->assertSee('id="site-footer"', false)
+            ->assertSee('aria-label="Main navigation"', false)
+            ->assertSeeText('Notifications')
+            ->assertSeeText('Sign out')
+            ->assertDontSee('aria-label="Workspace navigation"', false);
+    }
+
+    public function test_support_officer_does_not_see_an_empty_students_menu(): void
+    {
+        $this->seed(RolePermissionSeeder::class);
+        $supportOfficer = User::factory()->create(['status' => 'active']);
+        $supportOfficer->assignRole('Support Officer');
+
+        $this->actingAs($supportOfficer)
+            ->get(route('notifications.index'))
+            ->assertOk()
+            ->assertDontSeeText('Students')
+            ->assertDontSee(route('admin.admissions'));
+    }
+}

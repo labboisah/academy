@@ -285,7 +285,7 @@ Route::get('/learning/resources/{resource}', function (LearningResource $resourc
 })->middleware(['auth', 'active'])->name('learning.resources.download');
 
 Route::middleware(['auth', 'active', 'role:Super Admin|Academy Admin|Admissions Officer|Registrar|Finance Officer'])->prefix('admin')->name('admin.')->group(function () {
-    Route::view('/', 'reports.dashboard')->name('dashboard');
+    Route::view('/', 'admin.dashboard')->name('dashboard');
     Route::get('/audit', fn () => view('admin.audit'))->middleware('permission:audit.view')->name('audit');
     Route::view('/academy/configuration', 'admin.academy-configuration')
         ->middleware('permission:academics.configuration.manage')

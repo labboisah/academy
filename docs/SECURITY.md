@@ -5,6 +5,11 @@
 - Protect private uploads and use authorized download routes.
 - Verify payment callbacks and use idempotency.
 - Never log credentials, tokens or unnecessary personal data.
+- Bootstrap the initial Super Admin with `ACADEMY_ADMIN_EMAIL` and a unique
+  `ACADEMY_ADMIN_PASSWORD` supplied through local environment configuration or
+  a secret manager. Never commit the populated values. The password must be
+  at least 8 characters, and rerunning the seeder does not reset an existing
+  account's password.
 - Use secure cookies, CSRF protection and production debug-disabled settings.
 - Review dependencies and high-risk findings before go-live.
 - Rate-limit login attempts and password reset requests.

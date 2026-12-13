@@ -33,6 +33,16 @@ authenticated and scoped to the owning account. Family application fees and
 module tuition must be configured by an authorized administrator before
 checkout and submission can complete.
 
+## Academy administration
+
+1. Configure the initial Super Admin name, email, and unique password through
+   deployment environment variables, then run `php artisan db:seed`.
+2. The administrator opens the permission-protected administration dashboard
+   to access academy profile, academic structure, programme family pricing,
+   admissions, results, audit, and reports.
+3. Configure payment, mail, and other integration credentials in environment
+   configuration or a secret manager; they are not stored in academy settings.
+
 ## Academic structure
 
 1. Administrators create reusable courses and map each course to programmes
