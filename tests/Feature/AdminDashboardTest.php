@@ -56,7 +56,12 @@ class AdminDashboardTest extends TestCase
         $this->get(route('home'))
             ->assertOk()
             ->assertSee('id="site-footer"', false)
-            ->assertSee('aria-label="Main navigation"', false);
+            ->assertSee('aria-label="Main navigation"', false)
+            ->assertSee(asset('images/kernelbridge-academy-logo.jpg'), false)
+            ->assertSee(route('home').'#pathways')
+            ->assertSee(route('home').'#experience')
+            ->assertSee(route('home').'#about')
+            ->assertDontSee('<summary', false);
     }
 
     public function test_authenticated_welcome_page_keeps_public_layout_without_workspace_sidebar(): void
@@ -69,9 +74,17 @@ class AdminDashboardTest extends TestCase
             ->assertSeeText('Build digital skills.')
             ->assertSee('id="site-footer"', false)
             ->assertSee('aria-label="Main navigation"', false)
+            ->assertDontSee('<summary', false)
             ->assertSeeText('Notifications')
             ->assertSeeText('Sign out')
             ->assertDontSee('aria-label="Workspace navigation"', false);
+    }
+
+    public function test_guest_auth_layout_uses_the_academy_logo_favicon(): void
+    {
+        $this->get(route('login'))
+            ->assertOk()
+            ->assertSee(asset('images/kernelbridge-academy-logo.jpg'), false);
     }
 
     public function test_support_officer_does_not_see_an_empty_students_menu(): void

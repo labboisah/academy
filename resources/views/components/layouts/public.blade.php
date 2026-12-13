@@ -3,6 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <link rel="icon" type="image/jpeg" href="{{ asset('images/kernelbridge-academy-logo.jpg') }}">
     <title>{{ $title ?? config('app.name') }}</title>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
@@ -259,18 +260,18 @@
                         <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="size-4 shrink-0" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m3 10 9-7 9 7M5 9v12h14V9M9 21v-6h6v6"></path></svg>
                         <span>Home</span>
                     </a>
-                    <details class="group relative">
-                        <summary class="flex cursor-pointer list-none items-center gap-2 rounded-lg px-3 py-2 transition hover:bg-slate-50 hover:text-brand-navy focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-navy">
-                            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="size-4 shrink-0" stroke="currentColor" stroke-width="1.75"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16H6.5A2.5 2.5 0 0 0 4 21.5zM4 5.5v16M8 7h8"></path></svg>
-                            Explore
-                            <svg aria-hidden="true" viewBox="0 0 20 20" fill="currentColor" class="size-4 transition-transform group-open:rotate-180"><path fill-rule="evenodd" d="M5.22 7.47a.75.75 0 0 1 1.06 0L10 11.19l3.72-3.72a.75.75 0 1 1 1.06 1.06l-4.25 4.25a.75.75 0 0 1-1.06 0L5.22 8.53a.75.75 0 0 1 0-1.06Z" clip-rule="evenodd"></path></svg>
-                        </summary>
-                        <div class="absolute right-0 top-full z-50 mt-2 grid min-w-56 gap-1 rounded-xl border border-slate-200 bg-white p-2 text-sm shadow-xl">
-                            <a href="{{ route('home') }}#pathways" class="rounded-lg px-3 py-2 transition hover:bg-brand-paper hover:text-brand-navy">Programmes</a>
-                            <a href="{{ route('home') }}#experience" class="rounded-lg px-3 py-2 transition hover:bg-brand-paper hover:text-brand-navy">Learning experience</a>
-                            <a href="{{ route('home') }}#about" class="rounded-lg px-3 py-2 transition hover:bg-brand-paper hover:text-brand-navy">About</a>
-                        </div>
-                    </details>
+                    <a href="{{ route('home') }}#pathways" class="inline-flex items-center gap-1.5 whitespace-nowrap transition hover:text-brand-navy">
+                        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="size-4 shrink-0" stroke="currentColor" stroke-width="1.75"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16H6.5A2.5 2.5 0 0 0 4 21.5zM4 5.5v16M8 7h8"></path></svg>
+                        <span>Programmes</span>
+                    </a>
+                    <a href="{{ route('home') }}#experience" class="inline-flex items-center gap-1.5 whitespace-nowrap transition hover:text-brand-navy">
+                        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="size-4 shrink-0" stroke="currentColor" stroke-width="1.75"><path d="M12 3 3 8l9 5 9-5-9-5ZM3 12l9 5 9-5M3 16l9 5 9-5"></path></svg>
+                        <span>Learning experience</span>
+                    </a>
+                    <a href="{{ route('home') }}#about" class="inline-flex items-center gap-1.5 whitespace-nowrap transition hover:text-brand-navy">
+                        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="size-4 shrink-0" stroke="currentColor" stroke-width="1.75"><circle cx="12" cy="12" r="9"></circle><path d="M12 11v5m0-8h.01"></path></svg>
+                        <span>About</span>
+                    </a>
                     @auth
                         <a href="{{ route('notifications.index') }}" class="inline-flex items-center gap-1.5 whitespace-nowrap transition hover:text-brand-navy">
                             <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="size-4 shrink-0" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"></path></svg>
