@@ -65,6 +65,7 @@ class AcademyConfigurationTest extends TestCase
 
         $session = AcademicSession::where('code', '2026-2027')->firstOrFail();
         $this->assertTrue($session->is_current);
+        $this->assertSame('active', $session->status);
 
         Livewire::actingAs($admin)
             ->test(AcademyConfiguration::class)

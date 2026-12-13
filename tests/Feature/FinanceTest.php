@@ -327,7 +327,14 @@ class FinanceTest extends TestCase
 
     public function test_flutterwave_webhook_verifies_transaction_id_and_reconciles_its_reference(): void
     {
-        config(['services.flutterwave.webhook_secret' => 'test-webhook-secret']);
+        config([
+            'services.flutterwave.client_id' => 'test-finance-client',
+            'services.flutterwave.client_secret' => 'test-client-secret',
+            'services.flutterwave.api_base_url' => 'https://developersandbox-api.flutterwave.com',
+            'services.flutterwave.token_url' => 'https://idp.flutterwave.com/realms/flutterwave/protocol/openid-connect/token',
+            'services.flutterwave.webhook_secret' => 'test-webhook-secret',
+            'services.flutterwave.checkout_mode' => 'v4',
+        ]);
         Http::preventStrayRequests();
         Payment::query()->create([
             'provider' => 'flutterwave',
@@ -339,31 +346,39 @@ class FinanceTest extends TestCase
             'student_enrolment_id' => $this->enrolment->id,
         ]);
         Http::fake([
-            'https://api.flutterwave.com/v3/transactions/91001/verify' => Http::response([
+            'https://idp.flutterwave.com/realms/flutterwave/protocol/openid-connect/token' => Http::response([
+                'access_token' => 'test-v4-access-token',
+                'expires_in' => 600,
+            ]),
+            'https://developersandbox-api.flutterwave.com/charges/chg_91001' => Http::response([
+                'status' => 'success',
                 'data' => [
-                    'status' => 'successful',
+                    'id' => 'chg_91001',
+                    'status' => 'succeeded',
                     'amount' => '75.00',
                     'currency' => 'NGN',
-                    'tx_ref' => 'FW-SAFE',
+                    'reference' => 'FW-SAFE',
                 ],
             ]),
         ]);
         $body = json_encode([
-            'event' => 'charge.completed',
+            'type' => 'charge.completed',
             'data' => [
-                'id' => 91001,
-                'tx_ref' => 'FW-SAFE',
+                'id' => 'chg_91001',
+                'reference' => 'FW-SAFE',
+                'status' => 'succeeded',
             ],
         ], JSON_THROW_ON_ERROR);
+        $signature = base64_encode(hash_hmac('sha256', $body, 'test-webhook-secret', true));
 
         $this->call('POST', '/webhooks/flutterwave', [], [], [], [
             'CONTENT_TYPE' => 'application/json',
-            'HTTP_VERIF_HASH' => 'test-webhook-secret',
+            'HTTP_FLUTTERWAVE_SIGNATURE' => $signature,
         ], $body)
             ->assertOk()
             ->assertJson(['status' => 'successful']);
 
-        Http::assertSent(fn (ClientRequest $request) => $request->url() === 'https://api.flutterwave.com/v3/transactions/91001/verify'
+        Http::assertSent(fn (ClientRequest $request) => $request->url() === 'https://developersandbox-api.flutterwave.com/charges/chg_91001'
         );
         $this->assertDatabaseHas('payments', [
             'provider_reference' => 'FW-SAFE',

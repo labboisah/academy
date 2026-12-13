@@ -10,6 +10,7 @@ use App\Models\AdmissionProgramme;
 use App\Models\ApplicantProfile;
 use App\Models\Application;
 use App\Models\ApplicationDocument;
+use App\Models\ProgrammeFamily;
 use App\Models\Student;
 use App\Models\User;
 use Database\Seeders\AdmissionProgrammeSeeder;
@@ -63,6 +64,39 @@ class AdmissionsTest extends TestCase
 
         $this->get(route('admissions.apply'))
             ->assertRedirect(route('login'));
+    }
+
+    public function test_active_academic_session_is_available_in_the_application_initiation_form(): void
+    {
+        $family = ProgrammeFamily::factory()->create([
+            'application_fee' => '5000.00',
+            'fee_currency' => 'NGN',
+            'status' => 'active',
+        ]);
+        $programme = AdmissionProgramme::query()->create([
+            'name' => 'Computer Studies',
+            'code' => 'CS-SESSION',
+            'programme_family_id' => $family->id,
+            'status' => 'active',
+        ]);
+        $session = AcademicSession::query()->create([
+            'name' => '2027/2028',
+            'code' => 'SESSION-2027-28',
+            'starts_on' => '2027-09-01',
+            'ends_on' => '2028-07-31',
+            'is_current' => true,
+            'status' => 'active',
+        ]);
+        $user = User::factory()->create(['status' => 'active']);
+
+        Livewire::actingAs($user)
+            ->test(ApplicationForm::class)
+            ->assertSee('2027/2028')
+            ->assertSee($family->name)
+            ->set('programmeFamilyId', $family->id)
+            ->assertSee($programme->name);
+
+        $this->assertModelExists($session);
     }
 
     public function test_candidate_status_is_only_visible_to_the_owning_account(): void

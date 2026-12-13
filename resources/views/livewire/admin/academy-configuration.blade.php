@@ -48,6 +48,12 @@
                     <label class="grid gap-1 text-sm">Starts<input type="date" wire:model="session.starts_on" class="rounded-md border-slate-300"></label>
                     <label class="grid gap-1 text-sm">Ends<input type="date" wire:model="session.ends_on" class="rounded-md border-slate-300"></label>
                 </div>
+                <label class="grid gap-1 text-sm">Status
+                    <select wire:model="session.status" class="rounded-md border-slate-300">
+                        <option value="draft">Draft</option>
+                        <option value="active">Active</option>
+                    </select>
+                </label>
                 <label class="flex items-center gap-2 text-sm"><input type="checkbox" wire:model="session.is_current"> Current session</label>
                 @error('session.*')<p class="text-sm text-red-700">{{ $message }}</p>@enderror
                 <button type="submit" class="rounded-md bg-indigo-700 px-4 py-2 text-sm font-medium text-white">Create session</button>

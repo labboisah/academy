@@ -48,7 +48,7 @@ class AcademyConfiguration extends Component
             'starts_on' => '',
             'ends_on' => '',
             'is_current' => false,
-            'status' => 'draft',
+            'status' => 'active',
         ];
         $this->department = ['name' => '', 'code' => '', 'is_active' => true];
         $this->classroom = ['name' => '', 'code' => '', 'capacity' => null, 'location' => '', 'status' => 'active'];

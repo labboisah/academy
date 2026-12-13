@@ -30,7 +30,10 @@ class ReconcilePayment
         };
         $verified = $provider->verify($verificationReference ?? $payment->provider_reference);
 
-        if (($verified['reference'] ?? null) !== $payment->provider_reference) {
+        $expectedReference = $payment->provider === 'flutterwave'
+            ? ($payment->provider_metadata['verification_reference'] ?? $payment->provider_reference)
+            : $payment->provider_reference;
+        if (($verified['reference'] ?? null) !== $expectedReference) {
             throw ValidationException::withMessages([
                 'payment' => 'The provider verification did not match the payment reference.',
             ]);
@@ -41,6 +44,10 @@ class ReconcilePayment
                 $payment->provider,
                 $payment->provider_reference,
             );
+        }
+
+        if (($verified['status'] ?? null) === 'pending') {
+            return $payment;
         }
 
         if (($verified['status'] ?? null) !== 'successful'

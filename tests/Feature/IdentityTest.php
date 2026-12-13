@@ -39,6 +39,39 @@ class IdentityTest extends TestCase
         $this->assertAuthenticatedAs($user);
     }
 
+    public function test_dashboard_route_redirects_each_role_to_its_dashboard(): void
+    {
+        $roles = [
+            'Student' => 'student.dashboard',
+            'Instructor' => 'instructor.dashboard',
+            'Super Admin' => 'admin.dashboard',
+            'Applicant' => 'admissions.applications',
+        ];
+
+        foreach ($roles as $role => $routeName) {
+            $user = User::factory()->create(['status' => 'active']);
+            $user->assignRole($role);
+
+            $this->actingAs($user)
+                ->get(route('dashboard'))
+                ->assertRedirect(route($routeName));
+        }
+    }
+
+    public function test_authenticated_sidebar_replaces_home_and_explore_with_dashboard(): void
+    {
+        $user = User::factory()->create(['status' => 'active']);
+        $user->assignRole('Applicant');
+
+        $this->actingAs($user)
+            ->get(route('admissions.applications'))
+            ->assertOk()
+            ->assertSee('Dashboard')
+            ->assertSeeText('My applications')
+            ->assertDontSeeText('Students')
+            ->assertDontSee('Explore');
+    }
+
     public function test_invalid_login_is_rejected(): void
     {
         Livewire::test(Login::class)

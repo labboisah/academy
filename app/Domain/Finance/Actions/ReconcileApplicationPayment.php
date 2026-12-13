@@ -32,7 +32,9 @@ class ReconcileApplicationPayment
         }
 
         $verified = $this->flutterwave->verify($transactionId);
-        if (($verified['reference'] ?? null) !== $payment->provider_reference) {
+        $expectedReference = $payment->provider_metadata['verification_reference']
+            ?? $payment->provider_reference;
+        if (($verified['reference'] ?? null) !== $expectedReference) {
             throw ValidationException::withMessages([
                 'payment' => 'Flutterwave verification did not match the application payment reference.',
             ]);
@@ -47,6 +49,10 @@ class ReconcileApplicationPayment
 
                 return $lockedPayment->refresh();
             });
+        }
+
+        if (($verified['status'] ?? null) === 'pending') {
+            return $payment;
         }
 
         if (($verified['status'] ?? null) !== 'successful'

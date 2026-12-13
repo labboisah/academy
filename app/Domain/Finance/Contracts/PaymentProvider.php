@@ -5,7 +5,13 @@ namespace App\Domain\Finance\Contracts;
 interface PaymentProvider
 {
     /**
-     * @return array{checkout_url: string, reference: string}
+     * @return array{
+     *     checkout_url?: string|null,
+     *     reference: string,
+     *     status?: string,
+     *     transaction_id?: string,
+     *     next_action?: array<string, mixed>
+     * }
      */
     public function initializeCheckout(
         string $reference,
@@ -13,6 +19,9 @@ interface PaymentProvider
         string $currency,
         string $email,
         string $callbackUrl,
+        ?array $customerDetails = null,
+        ?array $paymentMethod = null,
+        ?string $idempotencyKey = null,
     ): array;
 
     public function verify(string $reference): array;

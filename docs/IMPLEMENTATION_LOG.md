@@ -486,6 +486,26 @@
 - Next stage: Continue with the next requested product work.
 - Completion status: Complete.
 
+## Stage 22 — Flutterwave V4 migration
+
+- Date: 2026-12-13
+- Agent/tool: AI assistant using Copilot SDK in VS Code; PowerShell and repository tools
+- Objective: Replace the Flutterwave V3 hosted checkout integration with the V4 OAuth/direct-charge flow while preserving exact server-side payment reconciliation.
+- Scope completed: Added V4 client ID, client secret, encryption key, OAuth token URL, API base URL and webhook hash configuration; added cached OAuth access-token retrieval; added direct-charge initiation for card, mobile money, USSD and OPay; added dynamic virtual-account initiation for bank transfers; added browser-side AES-GCM card and PIN encryption; added V4 charge verification and HMAC-SHA256/base64 webhook verification.
+- Scope not changed: Paystack remains available for the finance provider abstraction; application status, module tuition, acknowledgement generation and application document workflows remain unchanged.
+- Key files created/changed: `app/Domain/Finance/Providers/FlutterwaveProvider.php`, `app/Domain/Finance/Actions/StartApplicationPayment.php`, `app/Domain/Finance/Actions/AuthorizeApplicationPayment.php`, `app/Livewire/Public/ApplicationForm.php`, `resources/js/app.js`, `resources/views/livewire/public/application-form.blade.php`, `config/services.php`, `.env.example`, `.env`, `routes/web.php`, V4 payment feature tests, finance tests, and payment decisions/log records.
+- Database migrations/schema changes: None.
+- Routes/permissions/events/jobs added: V4 payload handling remains on the existing signed webhook and application payment return routes; no new database route resources were added.
+- Tests added: Added V4 card checkout, virtual-account pending instructions, amount mismatch, unsupported mobile-money currency, Livewire card payload, and HMAC webhook coverage.
+- Commands executed: `vendor\bin\pint --dirty --format agent`; `php artisan test --compact tests/Feature/ApplicationPaymentTest.php tests/Feature/FinanceTest.php tests/Feature/AdmissionsTest.php tests/Feature/ApplicantAdmissionsFlowTest.php`; targeted V4 application and finance test runs; `npm.cmd run build`; `git diff --check`.
+- Test/build/static-analysis results: Focused four-file suite passed 36 tests and 149 assertions. Separate V4 application test passed 5 tests and 35 assertions; finance test passed 17 tests and 56 assertions. Pint passed. Frontend build is pending only until the npm executable is invoked without PowerShell script-policy blocking.
+- Manual verification performed: Checked Academy and sibling `.env` key names without printing values. No V4 client ID/client secret/encryption key pair was found in the local Academy `.env` or sibling repository; only old Flutterwave V3-style and sibling encryption-key names were found.
+- Security/privacy considerations: Card numbers, CVV and card PIN are encrypted in the browser with the configured AES-GCM encryption key; plaintext card data is not persisted or sent to Laravel application storage. Webhooks re-query provider charges and require exact reference, amount and currency before unlocking value. Live credentials were not accessed or committed.
+- Known defects and limitations: Live/sandbox V4 HTTP certification remains blocked until V4 client credentials are supplied. OPay, USSD, mobile-money and card feature-approval behavior is provider-account-dependent. No real Flutterwave request or transaction was performed.
+- Decision records added: Use Flutterwave V4 OAuth/direct-charge orchestration with exact server-side verification and browser-side card encryption.
+- Next stage: Supply sandbox V4 client ID, client secret and encryption key, configure the webhook secret hash in Flutterwave and `.env`, configure the public webhook URL, then run sandbox payment certification for each approved method.
+- Completion status: Implementation complete; live/sandbox credential certification blocked by missing V4 credentials.
+
 ## Stage 21 — Home navigation icon and compact form controls
 
 - Date: 2026-12-12

@@ -40,7 +40,20 @@ return [
     ],
 
     'flutterwave' => [
+        'checkout_mode' => env('FLUTTERWAVE_CHECKOUT_MODE', 'v4'),
         'secret' => env('FLUTTERWAVE_SECRET_KEY'),
+        'public_key' => env('FLUTTERWAVE_PUBLIC_KEY'),
+        'client_id' => env('FLUTTERWAVE_CLIENT_ID'),
+        'client_secret' => env('FLUTTERWAVE_CLIENT_SECRET'),
+        'encryption_key' => env('FLUTTERWAVE_ENCRYPTION_KEY'),
+        'token_url' => env(
+            'FLUTTERWAVE_TOKEN_URL',
+            'https://idp.flutterwave.com/realms/flutterwave/protocol/openid-connect/token',
+        ),
+        'api_base_url' => env(
+            'FLUTTERWAVE_API_BASE_URL',
+            'https://developersandbox-api.flutterwave.com',
+        ),
         'webhook_secret' => env('FLUTTERWAVE_WEBHOOK_SECRET'),
     ],
 

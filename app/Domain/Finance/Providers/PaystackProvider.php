@@ -16,6 +16,9 @@ class PaystackProvider implements PaymentProvider
         string $currency,
         string $email,
         string $callbackUrl,
+        ?array $customerDetails = null,
+        ?array $paymentMethod = null,
+        ?string $idempotencyKey = null,
     ): array {
         $amountInMinorUnits = BigDecimal::of($amount)
             ->multipliedBy(100)
@@ -45,6 +48,12 @@ class PaystackProvider implements PaymentProvider
         return [
             'checkout_url' => $data['authorization_url'],
             'reference' => $reference,
+            'status' => 'pending',
+            'transaction_id' => $reference,
+            'next_action' => [
+                'type' => 'redirect_url',
+                'redirect_url' => ['url' => $data['authorization_url']],
+            ],
         ];
     }
 

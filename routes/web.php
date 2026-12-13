@@ -4,7 +4,6 @@ use App\Domain\Admissions\Actions\RenderAcknowledgement;
 use App\Domain\Assessments\Actions\AlignexHandshake;
 use App\Domain\Finance\Actions\ReconcileApplicationPayment;
 use App\Domain\Finance\Actions\ReconcilePayment;
-use App\Domain\Finance\Actions\StartApplicationPayment;
 use App\Domain\Finance\Actions\StartInvoicePayment;
 use App\Domain\Finance\Providers\FlutterwaveProvider;
 use App\Domain\Finance\Providers\PaystackProvider;
@@ -38,6 +37,28 @@ Route::middleware('guest')->group(function () {
         ->name('password.reset');
 });
 Route::middleware('auth')->group(function () {
+    Route::get('/dashboard', function () {
+        $user = auth()->user();
+
+        if ($user->hasRole('Student')) {
+            return redirect()->route('student.dashboard');
+        }
+        if ($user->hasRole('Instructor')) {
+            return redirect()->route('instructor.dashboard');
+        }
+        if ($user->hasAnyRole([
+            'Super Admin',
+            'Academy Admin',
+            'Admissions Officer',
+            'Registrar',
+            'Finance Officer',
+        ])) {
+            return redirect()->route('admin.dashboard');
+        }
+
+        return redirect()->route('admissions.applications');
+    })->middleware('active')->name('dashboard');
+
     Route::get('/email/verify', fn () => view('auth.verify-email'))->name('verification.notice');
     Route::get('/email/verify/{id}/{hash}', function (EmailVerificationRequest $request) {
         $request->fulfill();
@@ -99,14 +120,25 @@ Route::post('/webhooks/flutterwave', function (
         abort(401);
     }
 
-    $reference = (string) $request->input('data.tx_ref', $request->input('data.id', ''));
-    $verifyReference = (string) $request->input('data.id', $reference);
-    if ($reference === '') {
+    $checkoutMode = (string) config('services.flutterwave.checkout_mode', 'hosted');
+    $reference = $checkoutMode === 'hosted'
+        ? (string) $request->input('data.tx_ref', '')
+        : (string) $request->input('data.reference', '');
+    $verifyReference = $checkoutMode === 'hosted'
+        ? (string) $request->input('data.id', $reference)
+        : (string) $request->input('data.id', $reference);
+    $completedEvent = $checkoutMode === 'hosted'
+        ? $request->input('event') === 'charge.completed'
+        : $request->input('type') === 'charge.completed';
+    if ($reference === '' || ! $completedEvent) {
         return response()->json(['status' => 'ignored']);
     }
     $payment = Payment::query()
         ->where('provider', 'flutterwave')
-        ->where('provider_reference', $reference)
+        ->where(function ($query) use ($reference) {
+            $query->where('provider_reference', $reference)
+                ->orWhere('provider_metadata->verification_reference', $reference);
+        })
         ->firstOrFail();
     if ($payment->status === 'successful') {
         return response()->json(['status' => 'successful']);
@@ -166,11 +198,10 @@ Route::get('/admissions/applications/{application}/edit', function (Application 
     return view('public.application-edit', ['application' => $application]);
 })->middleware(['auth', 'active'])->name('admissions.application.edit');
 
-Route::post('/admissions/applications/{application}/checkout', function (
-    Application $application,
-    StartApplicationPayment $startPayment,
-) {
-    return redirect()->away($startPayment->execute(auth()->user(), $application));
+Route::post('/admissions/applications/{application}/checkout', function (Application $application) {
+    abort_unless($application->user_id === auth()->id() && $application->status === 'Awaiting Payment', 404);
+
+    return redirect()->route('admissions.apply', ['application' => $application->id]);
 })->middleware(['auth', 'active'])->name('admissions.application-payments.checkout');
 
 Route::get('/admissions/application-payments/{payment}/return', function (
@@ -182,7 +213,10 @@ Route::get('/admissions/application-payments/{payment}/return', function (
         ->whereKey($payment->id)
         ->whereHas('application', fn ($query) => $query->where('user_id', auth()->id()))
         ->firstOrFail();
-    $transactionId = $request->query('transaction_id');
+    $transactionId = $request->query('transaction_id', $request->query('id'));
+    $transactionId = is_string($transactionId) && $transactionId !== ''
+        ? $transactionId
+        : ($payment->provider_metadata['transaction_id'] ?? null);
 
     if (! is_string($transactionId) || $transactionId === '') {
         return redirect()->route('admissions.applications')
@@ -350,7 +384,10 @@ Route::middleware(['auth', 'active', 'role:Student|Super Admin|Academy Admin'])-
             ->whereHas('studentEnrolment.student', fn ($query) => $query->where('user_id', auth()->id()))
             ->firstOrFail();
         $verificationReference = $payment->provider === 'flutterwave'
-            ? (string) $request->query('transaction_id', $request->query('id', $payment->provider_reference))
+            ? (string) $request->query(
+                'transaction_id',
+                $request->query('id', $payment->provider_metadata['transaction_id'] ?? $payment->provider_reference),
+            )
             : $payment->provider_reference;
         $payment = $reconcilePayment->execute($payment, $verificationReference);
 

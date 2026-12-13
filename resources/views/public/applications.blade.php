@@ -24,14 +24,24 @@
                             <p class="mt-2 text-sm">Status: <strong>{{ $application->status }}</strong></p>
                             @if ($latestPayment)
                                 <p class="mt-1 text-sm text-slate-600">Application fee payment: {{ ucfirst($latestPayment->status) }}</p>
+                                @php($instruction = data_get($latestPayment->provider_metadata, 'next_action.payment_instruction'))
+                                @if ($latestPayment->status === 'pending' && is_array($instruction))
+                                    <div class="mt-3 rounded-md bg-amber-50 p-3 text-sm text-amber-950">
+                                        <p>{{ $instruction['note'] ?? 'Follow the payment instructions to complete your transaction.' }}</p>
+                                        @if (! empty($instruction['account_number']))
+                                            <p class="mt-1">Bank: {{ $instruction['account_bank_name'] ?? 'Flutterwave MFB' }}</p>
+                                            <p>Account number: <span class="font-mono">{{ $instruction['account_number'] }}</span></p>
+                                            @if (! empty($instruction['expires_at']))
+                                                <p>Account expiry: {{ $instruction['expires_at'] }}</p>
+                                            @endif
+                                        @endif
+                                    </div>
+                                @endif
                             @endif
                         </div>
                         <div class="flex flex-wrap gap-2">
                             @if ($application->status === 'Awaiting Payment')
-                                <form method="POST" action="{{ route('admissions.application-payments.checkout', $application) }}">
-                                    @csrf
-                                    <button type="submit" class="rounded-lg bg-brand-navy px-4 py-2 text-sm font-semibold text-white">Pay application fee</button>
-                                </form>
+                                <a href="{{ route('admissions.apply', ['application' => $application->id]) }}" class="rounded-lg bg-brand-navy px-4 py-2 text-sm font-semibold text-white">Continue payment setup</a>
                             @elseif ($application->status === 'In Progress')
                                 <a href="{{ route('admissions.application.edit', $application) }}" class="rounded-lg bg-brand-navy px-4 py-2 text-sm font-semibold text-white">Continue application</a>
                             @endif
