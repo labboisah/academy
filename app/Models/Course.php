@@ -13,4 +13,9 @@ class Course extends Model
     {
         return $this->hasMany(CourseModule::class)->orderBy('sort_order');
     }
+
+    public function programmeMappings(): HasMany
+    {
+        return $this->hasMany(ProgrammeCourse::class);
+    }
 }

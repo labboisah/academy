@@ -50,6 +50,60 @@
             </form>
         </section>
         <section class="rounded-lg border border-slate-200 bg-white p-5">
+            <h2 class="text-xl font-semibold">Course modules and tuition</h2>
+            <p class="mt-1 text-sm text-slate-600">Applicants can select modules from courses mapped to their programme. Set a tuition fee for every active module.</p>
+            <form wire:submit="saveModule" class="mt-4 grid gap-3 sm:grid-cols-2">
+                <label class="grid gap-1 text-sm font-medium">Course
+                    <select wire:model="module.course_id" class="rounded-md border-slate-300">
+                        <option value="">Select a course</option>
+                        @foreach ($courses as $course)
+                            <option wire:key="module-course-{{ $course->id }}" value="{{ $course->id }}">{{ $course->name }}</option>
+                        @endforeach
+                    </select>
+                </label>
+                <label class="grid gap-1 text-sm font-medium">Module title
+                    <input type="text" wire:model="module.title" maxlength="255" class="rounded-md border-slate-300">
+                </label>
+                <label class="grid gap-1 text-sm font-medium">Tuition fee
+                    <input type="number" wire:model="module.tuition_fee" min="0" step="0.01" class="rounded-md border-slate-300">
+                </label>
+                <label class="grid gap-1 text-sm font-medium">Order
+                    <input type="number" wire:model="module.sort_order" min="1" max="999" class="rounded-md border-slate-300">
+                </label>
+                <label class="grid gap-1 text-sm font-medium">Status
+                    <select wire:model="module.status" class="rounded-md border-slate-300">
+                        <option value="active">Active</option>
+                        <option value="draft">Draft</option>
+                        <option value="archived">Archived</option>
+                    </select>
+                </label>
+                <label class="grid gap-1 text-sm font-medium sm:col-span-2">Description (optional)
+                    <textarea wire:model="module.description" maxlength="2000" class="rounded-md border-slate-300"></textarea>
+                </label>
+                @error('module.*')<p class="text-sm text-red-700 sm:col-span-2" role="alert">{{ $message }}</p>@enderror
+                <div class="flex gap-3 sm:col-span-2">
+                    <button type="submit" wire:loading.attr="disabled" wire:target="saveModule" class="rounded-md bg-indigo-700 px-4 py-2 text-sm text-white disabled:opacity-60">
+                        {{ $moduleId ? 'Update module' : 'Create module' }}
+                    </button>
+                    @if ($moduleId)
+                        <button type="button" wire:click="$set('moduleId', null)" class="rounded-md border border-slate-300 px-4 py-2 text-sm">Cancel editing</button>
+                    @endif
+                </div>
+            </form>
+            <ul class="mt-5 grid gap-2 sm:grid-cols-2">
+                @forelse ($courseModules as $courseModule)
+                    <li wire:key="course-module-{{ $courseModule->id }}" class="flex items-center justify-between gap-3 rounded-md bg-slate-50 p-3 text-sm">
+                        <span><strong>{{ $courseModule->course->name }} · {{ $courseModule->title }}</strong><br>
+                            <span class="text-slate-600">{{ $courseModule->status }} · Tuition: {{ $courseModule->tuition_fee ?? 'Not set' }}</span>
+                        </span>
+                        <button type="button" wire:click="editModule({{ $courseModule->id }})" class="font-semibold text-indigo-700">Edit</button>
+                    </li>
+                @empty
+                    <li class="text-sm text-slate-600">No course modules are configured.</li>
+                @endforelse
+            </ul>
+        </section>
+        <section class="rounded-lg border border-slate-200 bg-white p-5">
             <h2 class="text-xl font-semibold">Batch</h2>
             <form wire:submit="saveBatch" class="mt-4 grid gap-3 sm:grid-cols-2">
                 <label class="grid gap-1 text-sm font-medium">Programme

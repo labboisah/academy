@@ -1,0 +1,246 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Domain\Admissions\Actions\StartApplication;
+use App\Livewire\Public\ApplicationForm;
+use App\Models\AcademicSession;
+use App\Models\AdmissionProgramme;
+use App\Models\ApplicantProfile;
+use App\Models\Application;
+use App\Models\Course;
+use App\Models\CourseModule;
+use App\Models\ProgrammeCourse;
+use App\Models\ProgrammeFamily;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
+use Livewire\Livewire;
+use Tests\TestCase;
+
+class ApplicantAdmissionsFlowTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_one_account_can_apply_for_another_programme_but_reuses_its_own_draft(): void
+    {
+        $user = User::factory()->create(['status' => 'active']);
+        $family = ProgrammeFamily::factory()->create(['application_fee' => '6500.00']);
+        $firstProgramme = $this->createProgramme($family, 'Certificate in Computing', 'CERT-COMP');
+        $secondProgramme = $this->createProgramme($family, 'Diploma in Computing', 'DIP-COMP');
+        $session = $this->createSession();
+        $startApplication = app(StartApplication::class);
+
+        $first = $startApplication->execute($user, $family->id, $firstProgramme->id, $session->id);
+        $resumed = $startApplication->execute($user, $family->id, $firstProgramme->id, $session->id);
+        $second = $startApplication->execute($user, $family->id, $secondProgramme->id, $session->id);
+        $family->update(['application_fee' => '8000.00']);
+
+        $this->assertSame($first->id, $resumed->id);
+        $this->assertSame('6500.00', $first->refresh()->application_fee);
+        $this->assertSame($user->id, $second->user_id);
+        $this->assertSame($secondProgramme->id, $second->admission_programme_id);
+        $this->assertDatabaseCount('applications', 2);
+    }
+
+    public function test_paid_candidate_can_save_and_resume_an_incomplete_application_draft(): void
+    {
+        $user = User::factory()->create(['status' => 'active']);
+        [$family, $programme, $session] = $this->applicationSetup();
+        $application = $this->makeApplicationDraft($user, $family, $programme, $session);
+        $application->update(['status' => 'In Progress', 'paid_at' => now()]);
+
+        $this->actingAs($user);
+        Livewire::test(ApplicationForm::class, ['applicationId' => $application->id])
+            ->set('personal.first_name', 'Ada')
+            ->call('saveDraft')
+            ->assertHasNoErrors();
+
+        Livewire::test(ApplicationForm::class, ['applicationId' => $application->id])
+            ->assertSet('personal.first_name', 'Ada');
+
+        $this->assertSame('Ada', $application->refresh()->personal_information['first_name']);
+        $this->assertNull($application->applicant_profile_id);
+    }
+
+    public function test_submitting_custom_modules_snapshots_only_the_selected_tuition_and_private_documents(): void
+    {
+        Storage::fake('private');
+        $user = User::factory()->create(['status' => 'active']);
+        [$family, $programme, $session] = $this->applicationSetup();
+        $application = $this->makeApplicationDraft($user, $family, $programme, $session);
+        $application->update(['status' => 'In Progress', 'paid_at' => now()]);
+
+        $course = Course::query()->create([
+            'name' => 'Web Development',
+            'code' => 'WEB-APP',
+            'status' => 'active',
+        ]);
+        ProgrammeCourse::query()->create([
+            'admission_programme_id' => $programme->id,
+            'course_id' => $course->id,
+            'sequence' => 1,
+            'is_mandatory' => true,
+        ]);
+        $selectedModule = CourseModule::query()->create([
+            'course_id' => $course->id,
+            'title' => 'HTML and CSS',
+            'sort_order' => 1,
+            'status' => 'active',
+            'tuition_fee' => '125.50',
+        ]);
+        CourseModule::query()->create([
+            'course_id' => $course->id,
+            'title' => 'JavaScript',
+            'sort_order' => 2,
+            'status' => 'active',
+            'tuition_fee' => '300.00',
+        ]);
+
+        $this->actingAs($user);
+        Livewire::test(ApplicationForm::class, ['applicationId' => $application->id])
+            ->set('personal.first_name', 'Ada')
+            ->set('personal.middle_name', '')
+            ->set('personal.last_name', 'Lovelace')
+            ->set('personal.date_of_birth', '2010-01-01')
+            ->set('personal.gender', 'Female')
+            ->set('personal.nationality', 'Nigerian')
+            ->set('contact.phone', '08000000000')
+            ->set('contact.alternate_phone', '')
+            ->set('contact.address', 'Lagos, Nigeria')
+            ->set('contact.state', 'Lagos')
+            ->set('contact.local_government_area', 'Ikeja')
+            ->set('education.highest_qualification', 'Senior Secondary Certificate')
+            ->set('education.institution', 'Example Secondary School')
+            ->set('education.graduation_year', '2018')
+            ->set('education.qualification_details', '')
+            ->set('experience.experience', '')
+            ->set('experience.interests', 'Software development')
+            ->set('experience.expected_outcome', 'Build practical web applications')
+            ->set('guardian.name', 'Grace Lovelace')
+            ->set('guardian.relationship', 'Parent')
+            ->set('guardian.phone', '08000000001')
+            ->set('guardianConsent', true)
+            ->set('moduleSelectionMode', 'custom')
+            ->set('selectedModuleIds', [$selectedModule->id])
+            ->set('studentConsent', true)
+            ->set('photo', UploadedFile::fake()->image('photo.png'))
+            ->set('ninDocument', UploadedFile::fake()->create('nin.pdf', 100, 'application/pdf'))
+            ->set('indigeneDocument', UploadedFile::fake()->create('indigene.pdf', 100, 'application/pdf'))
+            ->set('birthCertificate', UploadedFile::fake()->create('birth.pdf', 100, 'application/pdf'))
+            ->call('submit')
+            ->assertHasNoErrors()
+            ->assertRedirect(route('admissions.applications'));
+
+        $application->refresh();
+        $this->assertSame('Submitted', $application->status);
+        $this->assertSame('125.50', $application->tuition_total);
+        $this->assertSame($user->id, $application->applicant->user_id);
+        $this->assertTrue($application->student_consent);
+        $this->assertTrue($application->guardian_consent);
+        $this->assertSame('Grace Lovelace', $application->guardian_information['name']);
+        $this->assertNotNull($application->consented_at);
+        $this->assertDatabaseHas('application_modules', [
+            'application_id' => $application->id,
+            'course_module_id' => $selectedModule->id,
+            'tuition_amount' => '125.50',
+        ]);
+        $this->assertDatabaseCount('application_documents', 4);
+
+        foreach ($application->documents as $document) {
+            $this->assertSame('private', $document->disk);
+            Storage::disk('private')->assertExists($document->path);
+        }
+    }
+
+    public function test_submitted_candidate_can_download_acknowledgement_but_another_account_cannot(): void
+    {
+        $user = User::factory()->create(['status' => 'active']);
+        [$family, $programme, $session] = $this->applicationSetup();
+        $application = $this->makeApplicationDraft($user, $family, $programme, $session);
+        $profile = ApplicantProfile::query()->create([
+            'user_id' => $user->id,
+            'first_name' => 'Ada',
+            'last_name' => 'Lovelace',
+            'email' => $user->email,
+            'phone' => '08000000000',
+        ]);
+        $application->update([
+            'applicant_profile_id' => $profile->id,
+            'personal_information' => [
+                'first_name' => 'Ada',
+                'last_name' => 'Lovelace',
+            ],
+            'status' => 'Submitted',
+            'submitted_at' => now(),
+            'application_fee' => '6500.00',
+            'fee_currency' => 'NGN',
+        ]);
+
+        $this->actingAs($user)
+            ->get(route('admissions.application.acknowledgement', $application))
+            ->assertOk()
+            ->assertHeader('content-type', 'application/pdf')
+            ->assertHeader('content-disposition', 'attachment; filename="acknowledgement-'.$application->reference.'.pdf"');
+
+        $otherUser = User::factory()->create(['status' => 'active']);
+        $this->actingAs($otherUser)
+            ->get(route('admissions.application.acknowledgement', $application))
+            ->assertNotFound();
+    }
+
+    /**
+     * @return array{ProgrammeFamily, AdmissionProgramme, AcademicSession}
+     */
+    private function applicationSetup(): array
+    {
+        $family = ProgrammeFamily::factory()->create([
+            'application_fee' => '6500.00',
+            'fee_currency' => 'NGN',
+        ]);
+        $programme = $this->createProgramme($family, 'Certificate in Computing', 'CERT-BASE');
+        $session = $this->createSession();
+
+        return [$family, $programme, $session];
+    }
+
+    private function createProgramme(
+        ProgrammeFamily $family,
+        string $name,
+        string $code,
+    ): AdmissionProgramme {
+        return AdmissionProgramme::query()->create([
+            'name' => $name,
+            'code' => $code,
+            'programme_family_id' => $family->id,
+            'status' => 'active',
+        ]);
+    }
+
+    private function createSession(): AcademicSession
+    {
+        return AcademicSession::query()->create([
+            'name' => '2026/2027',
+            'code' => 'APP-'.fake()->unique()->numerify('####'),
+            'starts_on' => '2026-09-01',
+            'ends_on' => '2027-07-31',
+            'is_current' => true,
+            'status' => 'active',
+        ]);
+    }
+
+    private function makeApplicationDraft(
+        User $user,
+        ProgrammeFamily $family,
+        AdmissionProgramme $programme,
+        AcademicSession $session,
+    ): Application {
+        return app(StartApplication::class)->execute(
+            $user,
+            $family->id,
+            $programme->id,
+            $session->id,
+        );
+    }
+}

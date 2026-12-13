@@ -19,6 +19,7 @@ class RolePermissionSeeder extends Seeder
             'admissions.view',
             'admissions.approve',
             'admissions.reject',
+            'admissions.configure',
             'finance.payments.record',
             'finance.refunds.approve',
             'academics.results.approve',
@@ -56,6 +57,7 @@ class RolePermissionSeeder extends Seeder
             'Academy Admin' => [
                 'students.view', 'students.manage', 'admissions.view', 'admissions.approve',
                 'admissions.reject', 'finance.payments.record', 'finance.refunds.approve',
+                'admissions.configure',
                 'academics.results.approve', 'certificates.issue', 'users.manage', 'audit.view',
                 'academics.configuration.manage',
                 'admissions.documents.download',
@@ -81,6 +83,7 @@ class RolePermissionSeeder extends Seeder
             'Admissions Officer' => ['students.view', 'admissions.view', 'admissions.approve', 'admissions.reject', 'admissions.documents.download'],
             'Registrar' => ['students.view', 'students.manage', 'academics.results.approve', 'academics.results.view', 'certificates.view', 'certificates.issue', 'certificates.manage'],
             'Finance Officer' => ['finance.payments.record', 'finance.refunds.approve', 'finance.reports.view'],
+            'Applicant' => [],
             'Student' => [],
             'Support Officer' => ['students.view', 'admissions.view'],
         ];

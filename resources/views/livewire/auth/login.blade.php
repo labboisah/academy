@@ -67,4 +67,8 @@
             <span wire:loading>Signing in...</span>
         </button>
     </form>
+    <p class="mt-5 text-center text-sm text-slate-600">
+        New applicant?
+        <a href="{{ route('register') }}" class="font-semibold text-brand-navy">Create an account</a>
+    </p>
 </div>

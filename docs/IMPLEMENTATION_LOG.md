@@ -368,6 +368,37 @@
   TLS, payment/AlignEx live sandboxes, mail, PHP-FPM OPcache, privacy/legal
   review, staff training, and operational ownership remain unverified or
   blocked. Recommendation: **No-Go** pending those gates.
+
+## 2026-12-13 - Candidate-owned admissions and application fees
+
+- Replaced the public application submission with account-owned drafts,
+  programme-family selection, application-fee checkout, and candidate-owned
+  application/status/acknowledgement access. Existing candidates can apply
+  for additional programmes.
+- Added family-level application fee configuration and per-module decimal
+  tuition configuration. All/custom module choices are validated against the
+  selected programme and tuition is snapshotted at submission.
+- Added Flutterwave application checkout and idempotent webhook/return
+  verification. A matching provider reference, exact amount, and currency are
+  required before the application form unlocks; application payments are not
+  allocated to student invoices.
+- Added multi-section application drafts, private required document uploads,
+  minor applicant guardian details/consent, and candidate acknowledgement PDF
+  downloads. Existing students are reused when additional approved programmes
+  are converted.
+- Updated admissions, finance, and architecture decision documentation.
+- Verification:
+  - Focused admissions/account/payment tests: 18 passed, 91 assertions.
+  - Full Laravel suite: 126 passed, 420 assertions.
+  - `vendor/bin/pint --dirty --format agent`: passed.
+  - `composer validate --strict`: passed.
+  - `npm.cmd run build`: passed; Vite reported the existing optional
+    `fontaine` package warning for optimized font fallbacks.
+  - `git diff --check`: passed.
+- Before accepting live applications, configure active programme families,
+  application fees/currencies, programme assignments, module tuition, and
+  Flutterwave secrets/webhook settings. Live gateway certification and
+  production payment verification remain untested.
 - Updated the runbooks and test evidence. No deployment, production migration,
   dependency change, or commit was performed.
 

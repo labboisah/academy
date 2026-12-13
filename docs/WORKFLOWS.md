@@ -2,21 +2,36 @@
 
 ## Admissions
 
-1. A visitor selects an active programme and academic session.
-2. The application is validated and stored with a unique reference.
-3. Private supporting documents are stored on the `private` disk.
-4. The application enters `Submitted` status.
-5. An authorized admissions user moves it to `Under Review`.
-6. An authorized admissions user records `Approved` or `Rejected`.
-7. Approval conversion links or creates one user, creates one student record
-   and creates one programme/session enrolment inside a transaction.
-8. Re-running conversion returns the existing student and creates no duplicate.
+1. A candidate creates an account or signs in, then selects an active
+   programme family, programme, and academic session.
+2. The system creates an account-owned application draft and snapshots the
+   programme family's configured application fee and currency.
+3. The candidate pays through Flutterwave. The application form remains locked
+   until server-side transaction verification confirms the exact reference,
+   amount, and currency.
+4. The candidate completes the personal, contact, education,
+   experience/interests/outcomes, module selection, document, guardian, and
+   consent sections. Drafts can be saved and resumed.
+5. Course modules are either all selected or custom selected. The applicable
+   module tuition is calculated using decimal amounts and snapshotted when
+   the application is submitted.
+6. Required documents are kept on the `private` disk. Minor applicants must
+   provide guardian details and guardian consent.
+7. Submission records the candidate's consent and a unique application
+   reference. The candidate can download an acknowledgement slip from their
+   authenticated application page.
+8. An authorized admissions user moves the application to `Under Review` and
+   records `Approved` or `Rejected`.
+9. Approval conversion links or creates one student record and creates one
+   programme/session enrolment inside a transaction. Re-running conversion
+   returns the existing student and creates no duplicate.
 
 Status transitions require reasons for approval/rejection. Applicant
 documents require `admissions.documents.download` and are never publicly
-linked. Public submissions reject duplicate applicant emails without changing
-an existing profile or returning an existing application's reference. Public
-application status lookup is rate-limited.
+linked. Application status, forms, and acknowledgement downloads are
+authenticated and scoped to the owning account. Family application fees and
+module tuition must be configured by an authorized administrator before
+checkout and submission can complete.
 
 ## Academic structure
 
@@ -72,6 +87,18 @@ reason in result history.
 4. A confirmed successful payment is allocated up to the remaining balance,
    and the student can view its receipt. The authenticated return page also
    verifies the transaction server-side; failed payments can be retried.
+
+## Application-fee payment
+
+1. The application fee is configured per programme family and copied to the
+   application draft when it is created.
+2. The candidate pays the fee through Flutterwave. Application payments are
+   recorded separately from invoice allocations.
+3. The webhook or authenticated return flow verifies the transaction with
+   Flutterwave and checks the initiated reference, exact decimal amount, and
+   currency before unlocking the form.
+4. Duplicate notifications are idempotent. A failed or mismatched verification
+   leaves the application locked for payment/reconciliation.
 
 ## Certificates and reporting
 

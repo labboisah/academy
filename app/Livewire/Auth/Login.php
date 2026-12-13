@@ -55,8 +55,20 @@ class Login extends Component
         if ($user->hasRole('Instructor')) {
             return redirect()->intended(route('instructor.dashboard'));
         }
+        if ($user->hasAnyRole(['Applicant', 'Student'])) {
+            return redirect()->intended(route('admissions.applications'));
+        }
+        if ($user->hasAnyRole([
+            'Super Admin',
+            'Academy Admin',
+            'Admissions Officer',
+            'Registrar',
+            'Finance Officer',
+        ])) {
+            return redirect()->intended(route('admin.dashboard'));
+        }
 
-        return redirect()->intended(route('admin.dashboard'));
+        return redirect()->intended(route('admissions.applications'));
     }
 
     public function render()

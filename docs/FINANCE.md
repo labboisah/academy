@@ -38,6 +38,19 @@ verified payment is still recorded and only the remaining balance is allocated;
 any excess remains unallocated for finance reconciliation. Students can view
 receipts for their own successful payments.
 
+## Application fees and module tuition
+
+Programme-family application fees are configured separately from student
+invoices. A candidate's application snapshots the fee and currency when the
+draft is created; Flutterwave verification is required before the application
+form is unlocked. Application payments are associated with the application
+and are not allocated to invoices.
+
+Course-module tuition is configured as `DECIMAL(15,2)`. The candidate's
+all-modules or custom selection determines the tuition total, calculated with
+decimal arithmetic and snapshotted per module at application submission.
+Pricing changes do not rewrite existing application snapshots.
+
 ## Allocations and refunds
 
 Allocations belong to payments and invoices; they are the only relationship

@@ -12,6 +12,7 @@ use App\Models\AdmissionProgramme;
 use App\Models\AssessmentComponent;
 use App\Models\Classroom;
 use App\Models\Course;
+use App\Models\CourseModule;
 use App\Models\CourseOffering;
 use App\Models\ProgrammeCourse;
 use App\Models\StudentEnrolment;
@@ -33,6 +34,10 @@ class AcademicsManager extends Component
 
     public array $assessmentComponent = [];
 
+    public array $module = [];
+
+    public ?int $moduleId = null;
+
     public function mount(): void
     {
         abort_unless(auth()->user()?->hasPermissionTo('academics.structure.manage'), 403);
@@ -47,6 +52,14 @@ class AcademicsManager extends Component
             'component_type' => '',
             'weight' => '',
             'maximum_score' => '100',
+        ];
+        $this->module = [
+            'course_id' => '',
+            'title' => '',
+            'description' => '',
+            'sort_order' => 1,
+            'tuition_fee' => '',
+            'status' => 'active',
         ];
     }
 
@@ -79,6 +92,56 @@ class AcademicsManager extends Component
         );
         $activity->execute(auth()->user(), 'programme_course.mapped', $mapping);
         session()->flash('status', 'Programme-course mapping saved.');
+    }
+
+    public function editModule(int $moduleId): void
+    {
+        abort_unless(auth()->user()?->hasPermissionTo('academics.structure.manage'), 403);
+        $module = CourseModule::query()->findOrFail($moduleId);
+        $this->moduleId = $module->id;
+        $this->module = $module->only([
+            'course_id', 'title', 'description', 'sort_order', 'tuition_fee', 'status',
+        ]);
+    }
+
+    public function saveModule(RecordActivity $activity): void
+    {
+        abort_unless(auth()->user()?->hasPermissionTo('academics.structure.manage'), 403);
+        $data = $this->validate([
+            'module.course_id' => ['required', 'integer', 'exists:courses,id'],
+            'module.title' => ['required', 'string', 'max:255'],
+            'module.description' => ['nullable', 'string', 'max:2000'],
+            'module.sort_order' => [
+                'required',
+                'integer',
+                'min:1',
+                'max:999',
+                Rule::unique('course_modules', 'sort_order')
+                    ->where(fn ($query) => $query->where('course_id', $this->module['course_id']))
+                    ->ignore($this->moduleId),
+            ],
+            'module.tuition_fee' => ['required', 'numeric', 'min:0', 'regex:/^\d+(?:\.\d{1,2})?$/'],
+            'module.status' => ['required', Rule::in(['active', 'draft', 'archived'])],
+        ])['module'];
+
+        if ($this->moduleId) {
+            $courseModule = CourseModule::query()->findOrFail($this->moduleId);
+            $courseModule->update($data);
+        } else {
+            $courseModule = CourseModule::query()->create($data);
+        }
+
+        $activity->execute(auth()->user(), 'course_module.saved', $courseModule);
+        $this->reset('moduleId');
+        $this->module = [
+            'course_id' => '',
+            'title' => '',
+            'description' => '',
+            'sort_order' => 1,
+            'tuition_fee' => '',
+            'status' => 'active',
+        ];
+        session()->flash('status', 'Course module and tuition fee saved.');
     }
 
     public function saveBatch(RecordActivity $activity): void
@@ -167,6 +230,7 @@ class AcademicsManager extends Component
 
         return view('livewire.admin.academics-manager', [
             'courses' => Course::query()->orderBy('name')->get(),
+            'courseModules' => CourseModule::query()->with('course')->orderBy('course_id')->orderBy('sort_order')->get(),
             'programmes' => AdmissionProgramme::query()->orderBy('name')->get(),
             'sessions' => AcademicSession::query()->orderByDesc('starts_on')->get(),
             'batches' => AcademicBatch::query()->with(['programme', 'session'])->orderBy('name')->get(),

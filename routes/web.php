@@ -1,7 +1,10 @@
 <?php
 
+use App\Domain\Admissions\Actions\RenderAcknowledgement;
 use App\Domain\Assessments\Actions\AlignexHandshake;
+use App\Domain\Finance\Actions\ReconcileApplicationPayment;
 use App\Domain\Finance\Actions\ReconcilePayment;
+use App\Domain\Finance\Actions\StartApplicationPayment;
 use App\Domain\Finance\Actions\StartInvoicePayment;
 use App\Domain\Finance\Providers\FlutterwaveProvider;
 use App\Domain\Finance\Providers\PaystackProvider;
@@ -27,6 +30,9 @@ Route::view('/', 'public.home')->name('home');
 Route::view('/programmes', 'public.programmes')->name('programmes.index');
 Route::middleware('guest')->group(function () {
     Route::get('/login', fn () => view('auth.login'))->name('login');
+    Route::get('/register', fn () => view('auth.register'))
+        ->middleware('throttle:6,1')
+        ->name('register');
     Route::get('/forgot-password', fn () => view('auth.forgot-password'))->name('password.request');
     Route::get('/reset-password/{token}', fn (string $token) => view('auth.reset-password', ['token' => $token]))
         ->name('password.reset');
@@ -86,6 +92,7 @@ Route::post('/webhooks/paystack', function (
 Route::post('/webhooks/flutterwave', function (
     Request $request,
     ReconcilePayment $reconcilePayment,
+    ReconcileApplicationPayment $reconcileApplicationPayment,
 ) {
     $provider = new FlutterwaveProvider;
     if (! $provider->verifyWebhookSignature($request->getContent(), $request->headers->all())) {
@@ -111,7 +118,9 @@ Route::post('/webhooks/flutterwave', function (
         return response()->json(['status' => 'failed'], 409);
     }
 
-    $payment = $reconcilePayment->execute($payment, $verifyReference);
+    $payment = $payment->application_id
+        ? $reconcileApplicationPayment->execute($payment, $verifyReference)
+        : $reconcilePayment->execute($payment, $verifyReference);
 
     return response()->json(['status' => $payment->status]);
 })->name('webhooks.flutterwave');
@@ -133,14 +142,92 @@ Route::post('/webhooks/alignex/results', function (Request $request) {
     return response()->json(['status' => 'received']);
 })->name('webhooks.alignex.results');
 
+Route::view('/admissions/apply', 'public.application-start')
+    ->middleware(['auth', 'active'])
+    ->name('admissions.apply');
+
+Route::get('/admissions/applications', function () {
+    $applications = Application::query()
+        ->with(['programme', 'family', 'session', 'payments'])
+        ->where('user_id', auth()->id())
+        ->latest('id')
+        ->paginate(15);
+
+    return view('public.applications', ['applications' => $applications]);
+})->middleware(['auth', 'active'])->name('admissions.applications');
+
+Route::get('/admissions/applications/{application}/edit', function (Application $application) {
+    abort_unless(
+        $application->user_id === auth()->id()
+            && $application->status === 'In Progress',
+        404,
+    );
+
+    return view('public.application-edit', ['application' => $application]);
+})->middleware(['auth', 'active'])->name('admissions.application.edit');
+
+Route::post('/admissions/applications/{application}/checkout', function (
+    Application $application,
+    StartApplicationPayment $startPayment,
+) {
+    return redirect()->away($startPayment->execute(auth()->user(), $application));
+})->middleware(['auth', 'active'])->name('admissions.application-payments.checkout');
+
+Route::get('/admissions/application-payments/{payment}/return', function (
+    Payment $payment,
+    Request $request,
+    ReconcileApplicationPayment $reconcilePayment,
+) {
+    $payment = Payment::query()
+        ->whereKey($payment->id)
+        ->whereHas('application', fn ($query) => $query->where('user_id', auth()->id()))
+        ->firstOrFail();
+    $transactionId = $request->query('transaction_id');
+
+    if (! is_string($transactionId) || $transactionId === '') {
+        return redirect()->route('admissions.applications')
+            ->with('status', 'Payment is awaiting Flutterwave confirmation. Refresh your applications shortly.');
+    }
+
+    $payment = $reconcilePayment->execute($payment, $transactionId);
+    if ($payment->status === 'successful') {
+        return redirect()->route('admissions.application.edit', $payment->application_id)
+            ->with('status', 'Your application fee has been verified. Complete your application form.');
+    }
+
+    return redirect()->route('admissions.applications')->with(
+        'status',
+        $payment->status === 'failed'
+            ? 'The payment could not be completed. You can try again.'
+            : 'Payment is awaiting Flutterwave confirmation. Refresh your applications shortly.',
+    );
+})->middleware(['auth', 'active'])->name('admissions.application-payments.return');
+
+Route::get('/admissions/applications/{application}/acknowledgement', function (
+    Application $application,
+    RenderAcknowledgement $renderAcknowledgement,
+) {
+    abort_unless(
+        $application->user_id === auth()->id() && $application->submitted_at !== null,
+        404,
+    );
+    $pdf = $renderAcknowledgement->execute($application);
+
+    return response($pdf, 200, [
+        'Content-Type' => 'application/pdf',
+        'Content-Disposition' => 'attachment; filename="acknowledgement-'.$application->reference.'.pdf"',
+    ]);
+})->middleware(['auth', 'active'])->name('admissions.application.acknowledgement');
+
 Route::get('/admissions/applications/{reference}', function (string $reference) {
     $application = Application::query()
         ->with(['programme', 'session'])
         ->where('reference', $reference)
+        ->where('user_id', auth()->id())
         ->firstOrFail();
 
     return view('public.application-status', ['application' => $application]);
-})->middleware('throttle:10,1')->name('admissions.application-status');
+})->middleware(['auth', 'active', 'throttle:10,1'])->name('admissions.application-status');
 
 Route::get('/certificates/verify/{token}', function (string $token) {
     abort_unless(preg_match('/^[a-f0-9]{64}$/', $token) === 1, 404);
@@ -206,6 +293,9 @@ Route::middleware(['auth', 'active', 'role:Super Admin|Academy Admin|Admissions 
     Route::view('/admissions', 'admin.admissions')
         ->middleware('permission:admissions.view')
         ->name('admissions');
+    Route::view('/admissions/setup', 'admin.admissions-configuration')
+        ->middleware('permission:admissions.configure')
+        ->name('admissions.setup');
     Route::view('/academics', 'admin.academics')
         ->middleware('permission:academics.structure.manage')
         ->name('academics');

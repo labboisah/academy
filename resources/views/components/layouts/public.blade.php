@@ -51,6 +51,7 @@
                 </a>
                 @auth
                     @php($user = auth()->user())
+                    <a href="{{ route('admissions.applications') }}" class="inline-flex items-center gap-1.5 whitespace-nowrap hover:text-brand-navy">My applications</a>
                     <a href="{{ route('notifications.index') }}" class="inline-flex items-center gap-1.5 whitespace-nowrap hover:text-brand-navy">
                         <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="size-4 shrink-0" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
                             <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9m-8 12a2 2 0 0 0 4 0"></path>
@@ -131,6 +132,9 @@
                             </svg>
                             <span>Admissions</span>
                         </a>
+                    @endif
+                    @if ($user->hasPermissionTo('admissions.configure'))
+                        <a href="{{ route('admin.admissions.setup') }}" class="inline-flex items-center gap-1.5 whitespace-nowrap hover:text-brand-navy">Admissions setup</a>
                     @endif
                     @if ($user->hasPermissionTo('academics.structure.manage'))
                         <a href="{{ route('admin.academics') }}" class="inline-flex items-center gap-1.5 whitespace-nowrap hover:text-brand-navy">

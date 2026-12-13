@@ -10,6 +10,7 @@
                 <tr>
                     <th class="px-4 py-3 text-left">Reference</th>
                     <th class="px-4 py-3 text-left">Applicant</th>
+                    <th class="px-4 py-3 text-left">Programme family</th>
                     <th class="px-4 py-3 text-left">Programme</th>
                     <th class="px-4 py-3 text-left">Session</th>
                     <th class="px-4 py-3 text-left">Status</th>
@@ -21,6 +22,7 @@
                     <tr wire:key="application-{{ $application->id }}">
                         <td class="px-4 py-3">{{ $application->reference }}</td>
                         <td class="px-4 py-3">{{ $application->applicant->first_name }} {{ $application->applicant->last_name }}</td>
+                        <td class="px-4 py-3">{{ $application->family?->name }}</td>
                         <td class="px-4 py-3">{{ $application->programme->name }}</td>
                         <td class="px-4 py-3">{{ $application->session->name }}</td>
                         <td class="px-4 py-3">{{ $application->status }}</td>
@@ -29,15 +31,58 @@
                         </td>
                     </tr>
                 @empty
-                    <tr><td colspan="6" class="px-4 py-8 text-center text-slate-500">No applications.</td></tr>
+                    <tr><td colspan="7" class="px-4 py-8 text-center text-slate-500">No submitted applications.</td></tr>
                 @endforelse
             </tbody>
         </table>
     </div>
 
-    @if ($applicationId)
+    @if ($selectedApplication)
         <div class="mt-6 rounded-lg border border-slate-200 bg-white p-5">
-            <h2 class="font-semibold">Application #{{ $applicationId }}</h2>
+            <h2 class="font-semibold">Application {{ $selectedApplication->reference }}</h2>
+            <div class="mt-4 grid gap-4 border-b border-slate-200 pb-5 sm:grid-cols-2">
+                <div>
+                    <h3 class="font-semibold">Personal information</h3>
+                    <p class="mt-1 text-sm">{{ data_get($selectedApplication->personal_information, 'first_name') }} {{ data_get($selectedApplication->personal_information, 'middle_name') }} {{ data_get($selectedApplication->personal_information, 'last_name') }}</p>
+                    <p class="text-sm">{{ data_get($selectedApplication->personal_information, 'date_of_birth') }} · {{ data_get($selectedApplication->personal_information, 'gender') }}</p>
+                </div>
+                <div>
+                    <h3 class="font-semibold">Contact information</h3>
+                    <p class="mt-1 text-sm">{{ $selectedApplication->applicant?->email }} · {{ data_get($selectedApplication->contact_information, 'phone') }}</p>
+                    <p class="text-sm">{{ data_get($selectedApplication->contact_information, 'address') }}</p>
+                </div>
+                <div>
+                    <h3 class="font-semibold">Education background</h3>
+                    <p class="mt-1 text-sm">{{ data_get($selectedApplication->education_background, 'highest_qualification') }} · {{ data_get($selectedApplication->education_background, 'institution') }}</p>
+                    <p class="text-sm">{{ data_get($selectedApplication->education_background, 'qualification_details') }}</p>
+                </div>
+                <div>
+                    <h3 class="font-semibold">Experience and outcomes</h3>
+                    <p class="mt-1 text-sm">Experience: {{ data_get($selectedApplication->experience_interest_outcome, 'experience') }}</p>
+                    <p class="text-sm">Interests: {{ data_get($selectedApplication->experience_interest_outcome, 'interests') }}</p>
+                    <p class="text-sm">Expected outcome: {{ data_get($selectedApplication->experience_interest_outcome, 'expected_outcome') }}</p>
+                </div>
+                <div>
+                    <h3 class="font-semibold">Guardian</h3>
+                    <p class="mt-1 text-sm">{{ data_get($selectedApplication->guardian_information, 'name') }} · {{ data_get($selectedApplication->guardian_information, 'relationship') }}</p>
+                    <p class="text-sm">{{ data_get($selectedApplication->guardian_information, 'phone') }} · {{ data_get($selectedApplication->guardian_information, 'email') }}</p>
+                </div>
+                <div>
+                    <h3 class="font-semibold">Consent and modules</h3>
+                    <p class="mt-1 text-sm">Student consent: {{ $selectedApplication->student_consent ? 'Recorded' : 'Missing' }} · Guardian consent: {{ $selectedApplication->guardian_consent ? 'Recorded' : 'Not required' }}</p>
+                    <p class="text-sm">{{ $selectedApplication->module_selection_mode === 'all' ? 'All modules' : 'Custom modules' }} · Tuition {{ $selectedApplication->fee_currency }} {{ $selectedApplication->tuition_total }}</p>
+                </div>
+                <div class="sm:col-span-2">
+                    <h3 class="font-semibold">Uploaded documents</h3>
+                    <ul class="mt-1 flex flex-wrap gap-3 text-sm">
+                        @foreach ($selectedApplication->documents as $document)
+                            <li wire:key="review-document-{{ $document->id }}">
+                                <a href="{{ route('admissions.documents.download', $document) }}" class="font-semibold text-indigo-700">{{ $document->document_type }}</a>
+                            </li>
+                        @endforeach
+                    </ul>
+                </div>
+            </div>
             <div class="mt-4 grid gap-4 sm:grid-cols-3">
                 <label class="grid gap-1 text-sm">Status
                     <select wire:model="actionStatus" class="rounded-md border-slate-300">

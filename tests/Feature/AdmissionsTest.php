@@ -17,7 +17,6 @@ use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
@@ -56,53 +55,32 @@ class AdmissionsTest extends TestCase
         return $user;
     }
 
-    public function test_public_application_submission_creates_submitted_application(): void
+    public function test_guest_must_create_or_sign_in_to_start_an_application(): void
     {
-        Storage::fake('private');
-
         Livewire::test(ApplicationForm::class)
-            ->set('form.first_name', 'Ada')
-            ->set('form.last_name', 'Lovelace')
-            ->set('form.email', 'ada@example.com')
-            ->set('form.phone', '08000000000')
-            ->set('form.date_of_birth', '2000-01-01')
-            ->set('programme_id', $this->programme->id)
-            ->set('academic_session_id', $this->session->id)
-            ->set('document', UploadedFile::fake()->create('certificate.pdf', 100, 'application/pdf'))
-            ->call('submit')
-            ->assertHasNoErrors();
+            ->assertSee('Sign in to apply')
+            ->assertSee('Create an account');
 
-        $application = Application::where('reference', 'like', 'KBA-%')->firstOrFail();
-        $this->assertSame('Submitted', $application->status);
-        $this->assertNotNull($application->submitted_at);
-        $this->assertDatabaseHas('application_status_histories', [
-            'application_id' => $application->id,
-            'to_status' => 'Submitted',
-        ]);
-        $this->assertCount(1, $application->documents);
+        $this->get(route('admissions.apply'))
+            ->assertRedirect(route('login'));
     }
 
-    public function test_duplicate_application_is_not_created(): void
+    public function test_candidate_status_is_only_visible_to_the_owning_account(): void
     {
-        Livewire::test(ApplicationForm::class)
-            ->set('form.first_name', 'Grace')
-            ->set('form.last_name', 'Hopper')
-            ->set('form.email', 'grace@example.com')
-            ->set('form.phone', '08000000001')
-            ->set('programme_id', $this->programme->id)
-            ->set('academic_session_id', $this->session->id)
-            ->call('submit');
+        $application = $this->makeApplication();
 
-        Livewire::test(ApplicationForm::class)
-            ->set('form.first_name', 'Grace')
-            ->set('form.last_name', 'Hopper')
-            ->set('form.email', 'grace@example.com')
-            ->set('form.phone', '08000000001')
-            ->set('programme_id', $this->programme->id)
-            ->set('academic_session_id', $this->session->id)
-            ->call('submit');
+        $this->get(route('admissions.application-status', $application->reference))
+            ->assertRedirect(route('login'));
 
-        $this->assertSame(1, Application::count());
+        $this->actingAs($application->user)
+            ->get(route('admissions.application-status', $application->reference))
+            ->assertOk()
+            ->assertSee($application->status);
+
+        $otherUser = User::factory()->create(['status' => 'active']);
+        $this->actingAs($otherUser)
+            ->get(route('admissions.application-status', $application->reference))
+            ->assertNotFound();
     }
 
     public function test_applicant_email_is_unique_in_the_database(): void
@@ -118,32 +96,26 @@ class AdmissionsTest extends TestCase
         ]);
     }
 
-    public function test_public_submission_cannot_modify_an_existing_applicant_or_reveal_their_reference(): void
+    public function test_a_candidate_cannot_open_another_applicants_application_form(): void
     {
         $application = $this->makeApplication();
-        $applicant = $application->applicant;
-        $originalName = $applicant->first_name;
+        $application->update(['status' => 'In Progress']);
+        $otherUser = User::factory()->create(['status' => 'active']);
 
-        Livewire::test(ApplicationForm::class)
-            ->set('form.first_name', 'Changed')
-            ->set('form.last_name', 'Profile')
-            ->set('form.email', strtoupper($applicant->email))
-            ->set('form.phone', '08000000009')
-            ->set('programme_id', $this->programme->id)
-            ->set('academic_session_id', $this->session->id)
-            ->call('submit')
-            ->assertHasErrors(['form.email'])
-            ->assertDontSee($application->reference);
-
-        $this->assertSame($originalName, $applicant->refresh()->first_name);
-        $this->assertDatabaseCount('applications', 1);
+        $this->actingAs($otherUser)
+            ->get(route('admissions.application.edit', $application))
+            ->assertNotFound();
     }
 
-    public function test_application_status_tracking_is_public(): void
+    public function test_application_status_tracking_requires_the_owning_account(): void
     {
         $application = $this->makeApplication();
 
         $this->get(route('admissions.application-status', $application->reference))
+            ->assertRedirect(route('login'));
+
+        $this->actingAs($application->user)
+            ->get(route('admissions.application-status', $application->reference))
             ->assertOk()
             ->assertSee($application->status);
     }
@@ -241,14 +213,17 @@ class AdmissionsTest extends TestCase
 
     private function makeApplication(): Application
     {
+        $user = User::factory()->create(['status' => 'active']);
         $applicant = ApplicantProfile::query()->create([
             'first_name' => 'Test',
             'last_name' => 'Applicant',
-            'email' => fake()->unique()->safeEmail(),
+            'email' => $user->email,
             'phone' => '08000000000',
+            'user_id' => $user->id,
         ]);
 
         return Application::query()->create([
+            'user_id' => $user->id,
             'applicant_profile_id' => $applicant->id,
             'admission_programme_id' => $this->programme->id,
             'academic_session_id' => $this->session->id,

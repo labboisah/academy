@@ -50,9 +50,16 @@ class AdmissionsReview extends Component
 
         return view('livewire.admin.admissions-review', [
             'applications' => Application::query()
-                ->with(['applicant', 'programme', 'session', 'student'])
+                ->with(['applicant', 'programme', 'session', 'student', 'family'])
+                ->whereIn('status', ['Submitted', 'Under Review', 'Approved', 'Rejected'])
                 ->orderByDesc('submitted_at')
                 ->paginate(20),
+            'selectedApplication' => $this->applicationId
+                ? Application::query()
+                    ->with(['applicant', 'programme', 'session', 'family', 'documents', 'modules.course'])
+                    ->whereIn('status', ['Submitted', 'Under Review', 'Approved', 'Rejected'])
+                    ->find($this->applicationId)
+                : null,
         ]);
     }
 }
