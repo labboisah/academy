@@ -108,6 +108,17 @@
         </section>
 
         <form wire:submit="submit" class="grid gap-6">
+            <div class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+                <div class="flex items-center justify-between gap-4">
+                    <p class="text-sm font-semibold text-brand-navy">Step {{ $currentStep }} of {{ count($sectionTitles) }}</p>
+                    <p class="text-sm text-slate-600">{{ $sectionTitles[$currentStep] }}</p>
+                </div>
+                <div class="mt-3 h-2 overflow-hidden rounded-full bg-slate-100">
+                    <div class="h-full rounded-full bg-brand-navy transition-all" style="width: {{ ($currentStep / count($sectionTitles)) * 100 }}%"></div>
+                </div>
+            </div>
+
+            @if ($currentStep === 1)
             <section class="grid gap-4 rounded-xl border border-slate-200 bg-white p-6 shadow-sm sm:grid-cols-2">
                 <div class="sm:col-span-2">
                     <h2 class="text-xl font-bold text-brand-navy">1. Personal information</h2>
@@ -142,7 +153,9 @@
                     @error('personal.nationality')<span class="text-red-700">{{ $message }}</span>@enderror
                 </label>
             </section>
+            @endif
 
+            @if ($currentStep === 2)
             <section class="grid gap-4 rounded-xl border border-slate-200 bg-white p-6 shadow-sm sm:grid-cols-2">
                 <div class="sm:col-span-2">
                     <h2 class="text-xl font-bold text-brand-navy">2. Contact information</h2>
@@ -161,14 +174,28 @@
                     <textarea wire:model="contact.address" rows="3" class="rounded-md border-slate-300"></textarea>
                     @error('contact.address')<span class="text-red-700">{{ $message }}</span>@enderror
                 </label>
-                <label class="grid gap-1 text-sm font-medium">State (optional)
-                    <input type="text" wire:model="contact.state" class="rounded-md border-slate-300">
+                <label class="grid gap-1 text-sm font-medium">State
+                    <select wire:model.live="contact.state" class="rounded-md border-slate-300">
+                        <option value="">Select a state</option>
+                        @foreach ($nigeriaStates as $state)
+                            <option wire:key="state-{{ Str::slug($state) }}" value="{{ $state }}">{{ $state }}</option>
+                        @endforeach
+                    </select>
+                    @error('contact.state')<span class="text-red-700">{{ $message }}</span>@enderror
                 </label>
-                <label class="grid gap-1 text-sm font-medium">Local government area (optional)
-                    <input type="text" wire:model="contact.local_government_area" class="rounded-md border-slate-300">
+                <label class="grid gap-1 text-sm font-medium">Local government area
+                    <select wire:model="contact.local_government_area" class="rounded-md border-slate-300" @disabled($contact['state'] === '' || empty($nigeriaLgas))>
+                        <option value="">Select an LGA</option>
+                        @foreach ($nigeriaLgas as $lga)
+                            <option wire:key="lga-{{ Str::slug($lga) }}" value="{{ $lga }}">{{ $lga }}</option>
+                        @endforeach
+                    </select>
+                    @error('contact.local_government_area')<span class="text-red-700">{{ $message }}</span>@enderror
                 </label>
             </section>
+            @endif
 
+            @if ($currentStep === 3)
             <section class="grid gap-4 rounded-xl border border-slate-200 bg-white p-6 shadow-sm sm:grid-cols-2">
                 <div class="sm:col-span-2">
                     <h2 class="text-xl font-bold text-brand-navy">3. Education background</h2>
@@ -188,7 +215,9 @@
                     <textarea wire:model="education.qualification_details" rows="3" class="rounded-md border-slate-300"></textarea>
                 </label>
             </section>
+            @endif
 
+            @if ($currentStep === 4)
             <section class="grid gap-4 rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
                 <div>
                     <h2 class="text-xl font-bold text-brand-navy">4. Experience, interests and expected outcome</h2>
@@ -205,10 +234,12 @@
                     @error('experience.expected_outcome')<span class="text-red-700">{{ $message }}</span>@enderror
                 </label>
             </section>
+            @endif
 
+            @if ($currentStep === 5)
             <section class="grid gap-4 rounded-xl border border-slate-200 bg-white p-6 shadow-sm sm:grid-cols-2">
                 <div class="sm:col-span-2">
-                    <h2 class="text-xl font-bold text-brand-navy">Programme modules and tuition</h2>
+                    <h2 class="text-xl font-bold text-brand-navy">5. Programme modules and tuition</h2>
                     <p class="mt-1 text-sm text-slate-600">Choose all modules or select a custom set. Tuition is calculated from the selected modules.</p>
                 </div>
                 <label class="flex items-center gap-2 text-sm">
@@ -241,7 +272,9 @@
                     <p class="rounded-md bg-amber-50 p-3 text-sm text-amber-900 sm:col-span-2" role="status">Tuition will be available when module fees and your selection are configured.</p>
                 @endif
             </section>
+            @endif
 
+            @if ($currentStep === 6)
             <section class="grid gap-4 rounded-xl border border-slate-200 bg-white p-6 shadow-sm sm:grid-cols-2">
                 <div class="sm:col-span-2">
                     <h2 class="text-xl font-bold text-brand-navy">6. Required document uploads</h2>
@@ -264,7 +297,9 @@
                     </label>
                 @endforeach
             </section>
+            @endif
 
+            @if ($currentStep === 7)
             <section class="grid gap-4 rounded-xl border border-slate-200 bg-white p-6 shadow-sm sm:grid-cols-2">
                 <div class="sm:col-span-2">
                     <h2 class="text-xl font-bold text-brand-navy">7. Guardian information</h2>
@@ -283,9 +318,11 @@
                     <input type="email" wire:model="guardian.email" class="rounded-md border-slate-300">
                 </label>
             </section>
+            @endif
 
+            @if ($currentStep === 8)
             <section class="grid gap-4 rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-                <h2 class="text-xl font-bold text-brand-navy">7. Student or guardian consent</h2>
+                <h2 class="text-xl font-bold text-brand-navy">8. Student or guardian consent</h2>
                 <label class="flex items-start gap-3 text-sm">
                     <input type="checkbox" wire:model="studentConsent" class="mt-1">
                     <span>I confirm that the information and documents provided are accurate, and I consent to their use for processing this application.</span>
@@ -297,18 +334,35 @@
                 </label>
                 @error('guardianConsent')<span class="text-sm text-red-700">{{ $message }}</span>@enderror
             </section>
+            @endif
 
             @error('application')<p class="rounded-md bg-red-50 p-3 text-sm text-red-800" role="alert">{{ $message }}</p>@enderror
             @error('documents')<p class="rounded-md bg-red-50 p-3 text-sm text-red-800" role="alert">{{ $message }}</p>@enderror
-            <div class="flex flex-wrap justify-end gap-3">
-                <button type="button" wire:click="saveDraft" wire:loading.attr="disabled" wire:target="saveDraft" class="rounded-lg border border-brand-navy px-5 py-3 font-semibold text-brand-navy disabled:opacity-60">
-                    <span wire:loading.remove wire:target="saveDraft">Save draft</span>
-                    <span wire:loading wire:target="saveDraft">Saving…</span>
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <button type="button" wire:click="previousStep" @disabled($currentStep === 1) class="rounded-lg border border-slate-300 px-5 py-3 font-semibold text-slate-700 disabled:cursor-not-allowed disabled:opacity-50">
+                    Previous
                 </button>
-                <button type="submit" wire:loading.attr="disabled" wire:target="submit" class="rounded-lg bg-brand-navy px-5 py-3 font-semibold text-white disabled:opacity-60">
-                    <span wire:loading.remove wire:target="submit">Submit application</span>
-                    <span wire:loading wire:target="submit">Submitting…</span>
-                </button>
+                <div class="flex flex-wrap justify-end gap-3">
+                    <button type="button" wire:click="saveDraft" wire:loading.attr="disabled" wire:target="saveDraft" class="rounded-lg border border-brand-navy px-5 py-3 font-semibold text-brand-navy disabled:opacity-60">
+                        <span wire:loading.remove wire:target="saveDraft">Save draft</span>
+                        <span wire:loading wire:target="saveDraft">Saving…</span>
+                    </button>
+                    @if ($currentStep < count($sectionTitles))
+                        <button type="button" wire:click="saveAndContinue" wire:loading.attr="disabled" wire:target="saveAndContinue" class="rounded-lg border border-brand-navy px-5 py-3 font-semibold text-brand-navy disabled:opacity-60">
+                            <span wire:loading.remove wire:target="saveAndContinue">Save and continue</span>
+                            <span wire:loading wire:target="saveAndContinue">Saving…</span>
+                        </button>
+                        <button type="button" wire:click="nextStep" wire:loading.attr="disabled" wire:target="nextStep" class="rounded-lg bg-brand-navy px-5 py-3 font-semibold text-white disabled:opacity-60">
+                            <span wire:loading.remove wire:target="nextStep">Next</span>
+                            <span wire:loading wire:target="nextStep">Checking…</span>
+                        </button>
+                    @else
+                        <button type="submit" wire:loading.attr="disabled" wire:target="submit" class="rounded-lg bg-brand-navy px-5 py-3 font-semibold text-white disabled:opacity-60">
+                            <span wire:loading.remove wire:target="submit">Submit application</span>
+                            <span wire:loading wire:target="submit">Submitting…</span>
+                        </button>
+                    @endif
+                </div>
             </div>
         </form>
     @endif

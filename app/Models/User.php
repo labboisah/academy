@@ -49,4 +49,10 @@ class User extends Authenticatable implements MustVerifyEmail
     {
         return $this->hasMany(Application::class);
     }
+
+    public function managedChildren(): HasMany
+    {
+        return $this->hasMany(ApplicantProfile::class, 'guardian_user_id')
+            ->where('is_managed', true);
+    }
 }

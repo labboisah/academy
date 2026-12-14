@@ -179,10 +179,20 @@ Route::view('/admissions/apply', 'public.application-start')
     ->middleware(['auth', 'active'])
     ->name('admissions.apply');
 
+Route::view('/guardian/children', 'guardian.children')
+    ->middleware(['auth', 'active'])
+    ->name('guardian.children');
+
 Route::get('/admissions/applications', function () {
+    $managedProfileId = session('managed_applicant_profile_id');
+    $managedProfileId = is_numeric($managedProfileId) ? (int) $managedProfileId : null;
     $applications = Application::query()
         ->with(['programme', 'family', 'session', 'payments'])
         ->where('user_id', auth()->id())
+        ->when(
+            $managedProfileId,
+            fn ($query) => $query->where('applicant_profile_id', $managedProfileId),
+        )
         ->latest('id')
         ->paginate(15);
 
@@ -190,9 +200,13 @@ Route::get('/admissions/applications', function () {
 })->middleware(['auth', 'active'])->name('admissions.applications');
 
 Route::get('/admissions/applications/{application}/edit', function (Application $application) {
+    $managedProfileId = session('managed_applicant_profile_id');
+    $managedProfileId = is_numeric($managedProfileId) ? (int) $managedProfileId : null;
     abort_unless(
         $application->user_id === auth()->id()
-            && $application->status === 'In Progress',
+            && $application->status === 'In Progress'
+            && ($managedProfileId === null
+                || $application->applicant_profile_id === $managedProfileId),
         404,
     );
 

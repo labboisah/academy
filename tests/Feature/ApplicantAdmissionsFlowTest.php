@@ -23,6 +23,157 @@ class ApplicantAdmissionsFlowTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_guardian_can_create_the_same_programme_application_for_two_managed_children(): void
+    {
+        $guardian = User::factory()->create(['status' => 'active']);
+        [$family, $programme, $session] = $this->applicationSetup();
+        $firstChild = ApplicantProfile::query()->create([
+            'guardian_user_id' => $guardian->id,
+            'is_managed' => true,
+            'first_name' => 'Child',
+            'last_name' => 'One',
+            'email' => 'managed+one@example.test',
+            'phone' => '08000000001',
+        ]);
+        $secondChild = ApplicantProfile::query()->create([
+            'guardian_user_id' => $guardian->id,
+            'is_managed' => true,
+            'first_name' => 'Child',
+            'last_name' => 'Two',
+            'email' => 'managed+two@example.test',
+            'phone' => '08000000002',
+        ]);
+
+        $first = app(StartApplication::class)->execute(
+            $guardian,
+            $family->id,
+            $programme->id,
+            $session->id,
+            $firstChild->id,
+        );
+        $second = app(StartApplication::class)->execute(
+            $guardian,
+            $family->id,
+            $programme->id,
+            $session->id,
+            $secondChild->id,
+        );
+
+        $this->assertSame($firstChild->id, $first->applicant_profile_id);
+        $this->assertSame($secondChild->id, $second->applicant_profile_id);
+        $this->assertNotSame($first->id, $second->id);
+        $this->assertDatabaseCount('applications', 2);
+    }
+
+    public function test_guardian_can_register_and_switch_to_a_managed_child_profile(): void
+    {
+        $guardian = User::factory()->create([
+            'name' => 'Guardian User',
+            'status' => 'active',
+        ]);
+
+        Livewire::actingAs($guardian)
+            ->test('guardian.children-manager')
+            ->set('child.first_name', 'Kid')
+            ->set('child.last_name', 'One')
+            ->set('child.date_of_birth', '2012-01-01')
+            ->set('child.phone', '08000000000')
+            ->set('child.address', 'Lagos, Nigeria')
+            ->call('registerChild')
+            ->assertHasNoErrors();
+
+        $child = ApplicantProfile::query()
+            ->where('guardian_user_id', $guardian->id)
+            ->where('is_managed', true)
+            ->firstOrFail();
+
+        Livewire::actingAs($guardian)
+            ->test('guardian.children-manager')
+            ->call('switchChild', $child->id)
+            ->assertRedirect(route('admissions.apply'));
+
+        Livewire::actingAs($guardian)
+            ->test(ApplicationForm::class)
+            ->assertSet('personal.first_name', 'Kid')
+            ->assertSet('personal.last_name', 'One')
+            ->assertSet('personal.date_of_birth', '2012-01-01');
+    }
+
+    public function test_application_form_prefills_editable_user_and_applicant_profile_information(): void
+    {
+        $user = User::factory()->create([
+            'name' => 'Ada Lovelace',
+            'email' => 'ada@example.test',
+            'status' => 'active',
+        ]);
+        ApplicantProfile::query()->create([
+            'user_id' => $user->id,
+            'first_name' => 'Ada',
+            'last_name' => 'Lovelace',
+            'email' => $user->email,
+            'phone' => '08000000000',
+            'date_of_birth' => '2010-01-01',
+            'address' => 'Lagos, Nigeria',
+        ]);
+
+        Livewire::actingAs($user)
+            ->test(ApplicationForm::class)
+            ->assertSet('personal.first_name', 'Ada')
+            ->assertSet('personal.last_name', 'Lovelace')
+            ->assertSet('personal.date_of_birth', '2010-01-01')
+            ->assertSet('contact.phone', '08000000000')
+            ->assertSet('contact.address', 'Lagos, Nigeria')
+            ->set('personal.first_name', 'Augusta')
+            ->assertSet('personal.first_name', 'Augusta');
+    }
+
+    public function test_state_selection_limits_lgas_to_the_selected_state(): void
+    {
+        $user = User::factory()->create(['status' => 'active']);
+        [$family, $programme, $session] = $this->applicationSetup();
+        $application = $this->makeApplicationDraft($user, $family, $programme, $session);
+        $application->update(['status' => 'In Progress', 'paid_at' => now()]);
+
+        Livewire::actingAs($user)
+            ->test(ApplicationForm::class, ['applicationId' => $application->id])
+            ->set('currentStep', 2)
+            ->set('contact.state', 'Lagos')
+            ->assertSet('contact.local_government_area', '')
+            ->assertSee('Ikeja')
+            ->set('contact.local_government_area', 'Ikeja')
+            ->call('nextStep')
+            ->assertSet('currentStep', 3);
+    }
+
+    public function test_application_form_shows_one_section_and_supports_save_and_continue_navigation(): void
+    {
+        $user = User::factory()->create(['status' => 'active']);
+        [$family, $programme, $session] = $this->applicationSetup();
+        $application = $this->makeApplicationDraft($user, $family, $programme, $session);
+        $application->update(['status' => 'In Progress', 'paid_at' => now()]);
+
+        Livewire::actingAs($user)
+            ->test(ApplicationForm::class, ['applicationId' => $application->id])
+            ->assertSet('currentStep', 1)
+            ->assertSee('1. Personal information')
+            ->assertDontSee('2. Contact information')
+            ->set('personal.first_name', 'Ada')
+            ->set('personal.last_name', 'Lovelace')
+            ->set('personal.date_of_birth', '2010-01-01')
+            ->set('personal.gender', 'Female')
+            ->set('personal.nationality', 'Nigerian')
+            ->call('saveAndContinue')
+            ->assertSet('currentStep', 2)
+            ->assertSee('2. Contact information')
+            ->assertDontSee('1. Personal information')
+            ->call('previousStep')
+            ->assertSet('currentStep', 1)
+            ->assertSee('Previous')
+            ->assertSee('Save draft')
+            ->assertSee('Save and continue')
+            ->assertSee('Next');
+    }
+
     public function test_one_account_can_apply_for_another_programme_but_reuses_its_own_draft(): void
     {
         $user = User::factory()->create(['status' => 'active']);

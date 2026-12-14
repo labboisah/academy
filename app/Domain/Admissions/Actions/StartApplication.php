@@ -4,6 +4,7 @@ namespace App\Domain\Admissions\Actions;
 
 use App\Models\AcademicSession;
 use App\Models\AdmissionProgramme;
+use App\Models\ApplicantProfile;
 use App\Models\Application;
 use App\Models\ProgrammeFamily;
 use App\Models\User;
@@ -20,12 +21,13 @@ class StartApplication
         int $programmeFamilyId,
         int $programmeId,
         int $academicSessionId,
+        ?int $managedApplicantProfileId = null,
     ): Application {
         if ($actor->status !== 'active') {
             throw new AuthorizationException;
         }
 
-        return DB::transaction(function () use ($actor, $programmeFamilyId, $programmeId, $academicSessionId): Application {
+        return DB::transaction(function () use ($actor, $programmeFamilyId, $programmeId, $academicSessionId, $managedApplicantProfileId): Application {
             $lockedActor = User::query()->lockForUpdate()->findOrFail($actor->id);
             $family = ProgrammeFamily::query()
                 ->where('status', 'active')
@@ -38,10 +40,25 @@ class StartApplication
                 ->where('status', 'active')
                 ->findOrFail($academicSessionId);
 
+            $managedProfile = null;
+            if ($managedApplicantProfileId !== null) {
+                $managedProfile = ApplicantProfile::query()
+                    ->whereKey($managedApplicantProfileId)
+                    ->where('guardian_user_id', $lockedActor->id)
+                    ->where('is_managed', true)
+                    ->lockForUpdate()
+                    ->firstOrFail();
+            }
+
             $existingApplication = Application::query()
                 ->where('user_id', $lockedActor->id)
                 ->where('admission_programme_id', $programme->id)
                 ->where('academic_session_id', $session->id)
+                ->when(
+                    $managedProfile,
+                    fn ($query) => $query->where('applicant_profile_id', $managedProfile->id),
+                    fn ($query) => $query->whereNull('applicant_profile_id'),
+                )
                 ->lockForUpdate()
                 ->first();
 
@@ -65,6 +82,7 @@ class StartApplication
 
             $application = Application::query()->create([
                 'user_id' => $lockedActor->id,
+                'applicant_profile_id' => $managedProfile?->id,
                 'programme_family_id' => $family->id,
                 'admission_programme_id' => $programme->id,
                 'academic_session_id' => $session->id,

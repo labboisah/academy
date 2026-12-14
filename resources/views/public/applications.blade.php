@@ -4,6 +4,14 @@
             <div>
                 <p class="text-sm font-bold uppercase tracking-wide text-brand-red">Admissions</p>
                 <h1 class="mt-1 text-3xl font-bold text-brand-navy">My applications</h1>
+                @if (session('managed_applicant_profile_id'))
+                    @php($activeChild = \App\Models\ApplicantProfile::whereKey((int) session('managed_applicant_profile_id'))->where('guardian_user_id', auth()->id())->where('is_managed', true)->first())
+                    @if ($activeChild)
+                        <p class="mt-2 text-sm font-semibold text-emerald-700">Viewing applications for {{ $activeChild->first_name }} {{ $activeChild->last_name }}</p>
+                    @endif
+                @else
+                    <p class="mt-2 text-sm text-slate-600">Viewing applications for my own account</p>
+                @endif
             </div>
             <a href="{{ route('admissions.apply') }}" class="rounded-lg bg-brand-navy px-4 py-2 font-semibold text-white">Apply to another programme</a>
         </div>

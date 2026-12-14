@@ -208,6 +208,24 @@ class SaveApplication
         Application $application,
         array $data,
     ): ApplicantProfile {
+        if ($application->applicant_profile_id !== null) {
+            $managedProfile = ApplicantProfile::query()
+                ->whereKey($application->applicant_profile_id)
+                ->where('guardian_user_id', $actor->id)
+                ->where('is_managed', true)
+                ->firstOrFail();
+
+            $managedProfile->fill([
+                'first_name' => $data['personal_information']['first_name'],
+                'last_name' => $data['personal_information']['last_name'],
+                'phone' => $data['contact_information']['phone'],
+                'date_of_birth' => $data['personal_information']['date_of_birth'],
+                'address' => $data['contact_information']['address'],
+            ])->save();
+
+            return $managedProfile;
+        }
+
         $profile = ApplicantProfile::query()
             ->where('user_id', $actor->id)
             ->first();

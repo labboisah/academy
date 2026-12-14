@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class Student extends Model
 {
     protected $fillable = [
-        'user_id', 'application_id', 'student_number', 'status', 'admitted_at',
+        'user_id', 'guardian_user_id', 'applicant_profile_id', 'application_id', 'student_number', 'status', 'admitted_at',
     ];
 
     protected function casts(): array
@@ -30,6 +30,16 @@ class Student extends Model
     public function guardians(): HasMany
     {
         return $this->hasMany(StudentGuardian::class);
+    }
+
+    public function managedApplicant(): BelongsTo
+    {
+        return $this->belongsTo(ApplicantProfile::class, 'applicant_profile_id');
+    }
+
+    public function guardian(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'guardian_user_id');
     }
 
     public function enrolments(): HasMany

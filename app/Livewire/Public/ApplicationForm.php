@@ -6,9 +6,11 @@ use App\Domain\Admissions\Actions\SaveApplication;
 use App\Domain\Admissions\Actions\StartApplication;
 use App\Domain\Finance\Actions\StartApplicationPayment;
 use App\Models\AcademicSession;
+use App\Models\ApplicantProfile;
 use App\Models\Application;
 use App\Models\CourseModule;
 use App\Models\ProgrammeFamily;
+use App\Support\NigeriaLocations;
 use Brick\Math\BigDecimal;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Validation\Rule;
@@ -34,6 +36,20 @@ class ApplicationForm extends Component
     public ?string $paymentMessage = null;
 
     public ?array $paymentInstruction = null;
+
+    public int $currentStep = 1;
+
+    /** @var array<int, string> */
+    public array $sectionTitles = [
+        1 => 'Personal information',
+        2 => 'Contact information',
+        3 => 'Education background',
+        4 => 'Experience, interests and expected outcome',
+        5 => 'Programme modules',
+        6 => 'Document uploads',
+        7 => 'Guardian information',
+        8 => 'Consent',
+    ];
 
     public array $personal = [
         'first_name' => '',
@@ -94,6 +110,9 @@ class ApplicationForm extends Component
         $this->applicationId = $applicationId;
 
         if ($applicationId === null) {
+            $this->prefillAuthenticatedUser();
+            $this->prefillActiveManagedChild();
+
             $retryApplicationId = request()->query('application');
             if (is_numeric($retryApplicationId)) {
                 $application = Application::query()
@@ -112,6 +131,8 @@ class ApplicationForm extends Component
         $application = $this->ownedApplication();
         abort_unless($application->status === 'In Progress', 404);
 
+        $this->prefillAuthenticatedUser();
+        $this->prefillActiveManagedChild();
         $this->personal = array_merge($this->personal, $application->personal_information ?? []);
         $this->contact = array_merge($this->contact, $application->contact_information ?? []);
         $this->education = array_merge($this->education, $application->education_background ?? []);
@@ -126,6 +147,56 @@ class ApplicationForm extends Component
     public function updatedProgrammeFamilyId(): void
     {
         $this->programmeId = null;
+    }
+
+    private function prefillAuthenticatedUser(): void
+    {
+        $user = auth()->user();
+        if (! $user) {
+            return;
+        }
+
+        $profile = $user->applicantProfile()->first();
+        $name = preg_split('/\s+/', trim((string) $user->name), 2) ?: [];
+
+        $this->personal['first_name'] = $profile?->first_name
+            ?: ($name[0] ?? '');
+        $this->personal['last_name'] = $profile?->last_name
+            ?: ($name[1] ?? '');
+        $this->personal['date_of_birth'] = $profile?->date_of_birth?->format('Y-m-d') ?: '';
+
+        $this->contact['phone'] = $profile?->phone ?: '';
+        $this->contact['address'] = $profile?->address ?: '';
+    }
+
+    private function prefillActiveManagedChild(): void
+    {
+        $profileId = session('managed_applicant_profile_id');
+        if (! is_numeric($profileId)) {
+            return;
+        }
+
+        $profile = ApplicantProfile::query()
+            ->whereKey((int) $profileId)
+            ->where('guardian_user_id', auth()->id())
+            ->where('is_managed', true)
+            ->first();
+        if (! $profile) {
+            session()->forget('managed_applicant_profile_id');
+
+            return;
+        }
+
+        $this->personal['first_name'] = $profile->first_name;
+        $this->personal['last_name'] = $profile->last_name;
+        $this->personal['date_of_birth'] = $profile->date_of_birth?->format('Y-m-d') ?: '';
+        $this->contact['phone'] = $profile->phone;
+        $this->contact['address'] = $profile->address ?: '';
+    }
+
+    public function updatedContactState(): void
+    {
+        $this->contact['local_government_area'] = '';
     }
 
     public function start(
@@ -158,6 +229,9 @@ class ApplicationForm extends Component
             (int) $validated['programmeFamilyId'],
             (int) $validated['programmeId'],
             (int) $validated['academicSessionId'],
+            is_numeric(session('managed_applicant_profile_id'))
+                ? (int) session('managed_applicant_profile_id')
+                : null,
         );
 
         if ($application->status === 'In Progress') {
@@ -227,6 +301,44 @@ class ApplicationForm extends Component
         session()->flash('status', 'Your application draft has been saved.');
     }
 
+    public function previousStep(): void
+    {
+        if ($this->currentStep > 1) {
+            $this->currentStep--;
+        }
+    }
+
+    public function saveAndContinue(SaveApplication $saveApplication): void
+    {
+        $this->validate($this->stepRules($this->currentStep, submit: false));
+        $this->saveDraftAndResetUploads($saveApplication);
+        $this->nextStep();
+    }
+
+    public function nextStep(): void
+    {
+        $this->validate($this->stepRules($this->currentStep, submit: false));
+
+        if ($this->currentStep < count($this->sectionTitles)) {
+            $this->currentStep++;
+        }
+    }
+
+    private function saveDraftAndResetUploads(SaveApplication $saveApplication): void
+    {
+        $validated = $this->validate($this->applicationRules(submit: false));
+        $saveApplication->execute(
+            auth()->user(),
+            $this->ownedApplication(),
+            $this->applicationData($validated),
+            $this->uploadedDocuments(),
+            false,
+        );
+
+        $this->resetUploads();
+        session()->flash('status', 'Your application draft has been saved.');
+    }
+
     public function submit(SaveApplication $saveApplication): mixed
     {
         $validated = $this->validate($this->applicationRules(submit: true));
@@ -281,6 +393,8 @@ class ApplicationForm extends Component
                 ->where('status', 'active')
                 ->orderByDesc('starts_on')
                 ->get(),
+            'nigeriaStates' => array_keys(NigeriaLocations::states()),
+            'nigeriaLgas' => NigeriaLocations::lgas((string) ($this->contact['state'] ?? '')),
             'modules' => $modules,
             'tuitionTotal' => $hasUnpricedModule ? null : $tuitionTotal->toScale(2)->__toString(),
             'application' => $application,
@@ -288,6 +402,74 @@ class ApplicationForm extends Component
                 ? $application->documents()->pluck('document_type')->all()
                 : [],
         ]);
+    }
+
+    /**
+     * @return array<string, array<int, mixed>>
+     */
+    private function stepRules(int $step, bool $submit): array
+    {
+        $required = $submit ? 'required' : 'nullable';
+
+        return match ($step) {
+            1 => [
+                'personal.first_name' => [$required, 'string', 'max:100'],
+                'personal.middle_name' => ['nullable', 'string', 'max:100'],
+                'personal.last_name' => [$required, 'string', 'max:100'],
+                'personal.date_of_birth' => [$required, 'date', 'before:today'],
+                'personal.gender' => [$required, Rule::in(['Female', 'Male', 'Prefer not to say'])],
+                'personal.nationality' => [$required, 'string', 'max:100'],
+            ],
+            2 => [
+                'contact.phone' => [$required, 'string', 'max:30'],
+                'contact.alternate_phone' => ['nullable', 'string', 'max:30'],
+                'contact.address' => [$required, 'string', 'max:1000'],
+                'contact.state' => [$required, 'string', Rule::in(array_keys(NigeriaLocations::states()))],
+                'contact.local_government_area' => [
+                    $required,
+                    'string',
+                    function (string $attribute, mixed $value, \Closure $fail): void {
+                        $lgas = NigeriaLocations::lgas((string) $this->contact['state']);
+                        if (! in_array($value, $lgas, true)) {
+                            $fail('Select a valid local government area for the selected state.');
+                        }
+                    },
+                ],
+            ],
+            3 => [
+                'education.highest_qualification' => [$required, 'string', 'max:150'],
+                'education.institution' => [$required, 'string', 'max:255'],
+                'education.graduation_year' => ['nullable', 'integer', 'between:1950,'.now()->year],
+                'education.qualification_details' => ['nullable', 'string', 'max:2000'],
+            ],
+            4 => [
+                'experience.experience' => ['nullable', 'string', 'max:5000'],
+                'experience.interests' => [$required, 'string', 'max:3000'],
+                'experience.expected_outcome' => [$required, 'string', 'max:3000'],
+            ],
+            5 => [
+                'moduleSelectionMode' => [$required, Rule::in(['all', 'custom'])],
+                'selectedModuleIds' => ['array'],
+                'selectedModuleIds.*' => ['integer', 'distinct'],
+            ],
+            6 => [
+                'photo' => $this->uploadRules($submit, 'Photo', ['jpg', 'jpeg', 'png'], true),
+                'ninDocument' => $this->uploadRules($submit, 'NIN', ['pdf', 'jpg', 'jpeg', 'png']),
+                'indigeneDocument' => $this->uploadRules($submit, 'Indigene', ['pdf', 'jpg', 'jpeg', 'png']),
+                'birthCertificate' => $this->uploadRules($submit, 'Birth Certificate', ['pdf', 'jpg', 'jpeg', 'png']),
+            ],
+            7 => [
+                'guardian.name' => ['nullable', 'string', 'max:255'],
+                'guardian.relationship' => ['nullable', 'string', 'max:100'],
+                'guardian.phone' => ['nullable', 'string', 'max:30'],
+                'guardian.email' => ['nullable', 'email', 'max:255'],
+            ],
+            8 => [
+                'studentConsent' => $submit ? ['accepted'] : ['boolean'],
+                'guardianConsent' => ['boolean'],
+            ],
+            default => [],
+        };
     }
 
     /**
@@ -308,8 +490,17 @@ class ApplicationForm extends Component
             'contact.phone' => [$required, 'string', 'max:30'],
             'contact.alternate_phone' => ['nullable', 'string', 'max:30'],
             'contact.address' => [$required, 'string', 'max:1000'],
-            'contact.state' => ['nullable', 'string', 'max:100'],
-            'contact.local_government_area' => ['nullable', 'string', 'max:100'],
+            'contact.state' => [$required, 'string', Rule::in(array_keys(NigeriaLocations::states()))],
+            'contact.local_government_area' => [
+                $required,
+                'string',
+                function (string $attribute, mixed $value, \Closure $fail): void {
+                    $lgas = NigeriaLocations::lgas((string) $this->contact['state']);
+                    if (! in_array($value, $lgas, true)) {
+                        $fail('Select a valid local government area for the selected state.');
+                    }
+                },
+            ],
             'education.highest_qualification' => [$required, 'string', 'max:150'],
             'education.institution' => [$required, 'string', 'max:255'],
             'education.graduation_year' => ['nullable', 'integer', 'between:1950,'.now()->year],
@@ -419,9 +610,15 @@ class ApplicationForm extends Component
             404,
         );
 
-        return Application::query()
+        $query = Application::query()
             ->where('user_id', auth()->id())
-            ->findOrFail($this->applicationId);
+            ->whereKey($this->applicationId);
+        $managedProfileId = session('managed_applicant_profile_id');
+        if (is_numeric($managedProfileId)) {
+            $query->where('applicant_profile_id', (int) $managedProfileId);
+        }
+
+        return $query->firstOrFail();
     }
 
     private function ownedApplicationForPayment(): Application

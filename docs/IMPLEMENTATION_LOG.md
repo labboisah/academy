@@ -506,6 +506,14 @@
 - Next stage: Supply sandbox V4 client ID, client secret and encryption key, configure the webhook secret hash in Flutterwave and `.env`, configure the public webhook URL, then run sandbox payment certification for each approved method.
 - Completion status: Implementation complete; live/sandbox credential certification blocked by missing V4 credentials.
 
+## Stage 23 — Guardian managed child profiles
+
+- Guardians can register managed child applicant profiles and switch the active child context without a separate child login.
+- Managed applications remain owned by the guardian account and are linked to their selected child applicant profile.
+- Approved managed applications create student records without creating child login accounts.
+- Added the My children workspace link and child registration/switching page.
+- Added database ownership fields for managed applicant profiles and managed student records.
+
 ## Stage 21 — Home navigation icon and compact form controls
 
 - Date: 2026-12-12
