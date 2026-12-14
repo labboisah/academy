@@ -781,3 +781,22 @@
 - Decision records added: None.
 - Next stage: None.
 - Completion status: Complete.
+
+## 2026-12-14 — Restyle candidate invoice and PDF
+
+- Scope completed: Adapted the candidate invoice screen and downloadable PDF to the sibling KernelBridge invoice style, with branded header, invoice metadata/status, recipient and programme details, clearer line-item columns, and a prominent balance summary.
+- Scope not changed: Invoice calculations, access rules, payment actions, and the concise VAT/transaction-charge presentation were retained.
+- Key files created/changed: `resources/views/public/invoice.blade.php`, `resources/views/finance/invoice.blade.php`, `app/Domain/Finance/Actions/RenderInvoicePdf.php`, `tests/Feature/FinanceTest.php`.
+- Database migrations/schema changes: None.
+- Routes/permissions/events/jobs added: None.
+- Tests added: Existing finance feature coverage verifies the invoice page and PDF render with the revised presentation.
+- Commands executed: `vendor\bin\pint --dirty --format agent`; focused `php artisan test --compact tests\Feature\FinanceTest.php tests\Feature\ApplicationPaymentTest.php`; `npm.cmd run build`; `git diff --check`.
+- Test/build/static-analysis results: Finance and application-payment tests passed, 26 tests and 129 assertions; Pint, Vite build, and diff checks passed. Vite emitted the existing optional `fontaine` warning.
+- Manual verification performed: Source styling was compared with the sibling `kernelbridge` invoice; no authenticated browser click-through was available.
+- Security/privacy considerations: Invoice ownership checks and payment verification behavior were not changed.
+- Documentation updated: Added this implementation record.
+- Known defects and limitations: None introduced.
+- Risks and dependencies: PDF logo rendering uses the existing local academy logo asset and DomPDF.
+- Decision records added: None.
+- Next stage: None.
+- Completion status: Complete.

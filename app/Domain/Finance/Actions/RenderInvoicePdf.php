@@ -22,6 +22,7 @@ class RenderInvoicePdf
 
         return Pdf::loadView('finance.invoice', [
             'invoice' => $invoice,
+            'logoPath' => public_path('images/kernelbridge-academy-logo.jpg'),
         ])->setPaper('a4')->output();
     }
 }

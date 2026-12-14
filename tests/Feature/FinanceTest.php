@@ -635,7 +635,10 @@ class FinanceTest extends TestCase
             ->assertDontSeeText('Gateway VAT')
             ->assertDontSeeText('Academy VAT');
 
-        $pdfHtml = view('finance.invoice', ['invoice' => $invoice])->render();
+        $pdfHtml = view('finance.invoice', [
+            'invoice' => $invoice,
+            'logoPath' => public_path('images/kernelbridge-academy-logo.jpg'),
+        ])->render();
         $this->assertStringContainsString('VAT (7.5%)', $pdfHtml);
         $this->assertStringNotContainsString('Gateway charge', $pdfHtml);
         $this->assertStringNotContainsString('Gateway VAT', $pdfHtml);
