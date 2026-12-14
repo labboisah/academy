@@ -180,25 +180,20 @@ class ApplicationPaymentTest extends TestCase
         Http::assertSentCount(3);
     }
 
-    public function test_candidate_starts_card_payment_from_the_application_form_using_encrypted_fields(): void
+    public function test_candidate_starts_v3_hosted_checkout_without_payment_details(): void
     {
         $user = User::factory()->create(['status' => 'active']);
         $application = $this->makeApplicationDraft($user);
-        $this->configureFlutterwave('livewire-card');
+        $this->configureFlutterwave('livewire-v3');
+        config(['services.flutterwave.checkout_mode' => 'v3']);
+        config(['services.flutterwave.secret' => 'test-v3-secret']);
         Http::preventStrayRequests();
         Http::fake([
-            'https://idp.flutterwave.com/realms/flutterwave/protocol/openid-connect/token' => Http::response([
-                'access_token' => 'test-v4-access-token',
-                'expires_in' => 600,
-            ]),
-            'https://developersandbox-api.flutterwave.com/orchestration/direct-charges' => function (ClientRequest $request) {
+            'https://api.flutterwave.com/v3/payments' => function (ClientRequest $request) {
                 return Http::response([
                     'status' => 'success',
                     'data' => [
-                        'id' => 'chg_livewire',
-                        'status' => 'pending',
-                        'reference' => $request['reference'],
-                        'next_action' => [],
+                        'link' => 'https://checkout.flutterwave.test/hosted',
                     ],
                 ]);
             },
@@ -210,24 +205,18 @@ class ApplicationPaymentTest extends TestCase
             ->set('programmeFamilyId', $application->programme_family_id)
             ->set('programmeId', $application->admission_programme_id)
             ->set('academicSessionId', $application->academic_session_id)
-            ->call('proceedToPayment')
-            ->assertSet('paymentDetailsStep', true)
-            ->assertSee('Billing details')
-            ->set('billing.first_name', 'Test')
-            ->set('billing.last_name', 'Applicant')
-            ->set('billing.phone_number', '8012345678')
-            ->set('encryptedCard', $this->cardPaymentMethod()['card'])
+            ->assertDontSee('Billing details')
             ->call('start')
             ->assertHasNoErrors()
             ->assertSet('paymentMessage', 'Your payment is awaiting Flutterwave confirmation.')
-            ->assertSee('Pay application fee with Flutterwave');
+            ->assertRedirect('https://checkout.flutterwave.test/hosted');
 
         $this->assertDatabaseCount('payments', 1);
         Http::assertSent(fn (ClientRequest $request): bool => str_ends_with(
             $request->url(),
-            '/orchestration/direct-charges',
-        ) && $request['payment_method']['card']['encrypted_card_number'] === 'Y2FyZA=='
-            && ! isset($request['payment_method']['card']['number']));
+            '/v3/payments',
+        ) && $request['tx_ref'] !== ''
+            && $request['amount'] === '5000.00');
     }
 
     public function test_hosted_checkout_redirects_to_flutterwave_and_accepts_the_v3_callback_reference(): void
@@ -235,7 +224,7 @@ class ApplicationPaymentTest extends TestCase
         $user = User::factory()->create(['status' => 'active']);
         $application = $this->makeApplicationDraft($user);
         config([
-            'services.flutterwave.checkout_mode' => 'hosted',
+            'services.flutterwave.checkout_mode' => 'v3',
             'services.flutterwave.secret' => 'test-v3-secret',
         ]);
         Http::preventStrayRequests();

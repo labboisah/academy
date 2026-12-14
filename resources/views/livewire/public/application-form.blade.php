@@ -28,7 +28,7 @@
             @else
                 @php($selectedFamily = $families->firstWhere('id', (int) $programmeFamilyId))
                 @php($feeCurrency = $selectedFamily?->fee_currency ?? config('finance.currency', 'NGN'))
-                <div x-data="flutterwavePaymentForm({{ \Illuminate\Support\Js::from($encryptionKey) }})">
+                <div x-data="flutterwavePaymentForm()">
                     @if ($paymentMessage)
                         <div class="mt-6 rounded-lg border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900" role="status">
                             <p class="font-semibold">{{ $paymentMessage }}</p>
@@ -50,25 +50,6 @@
                         </div>
                     @endif
 
-                    @if ($paymentChallenge === 'requires_pin')
-                        <form class="mt-5 grid gap-3 rounded-lg border border-amber-200 bg-amber-50 p-4" x-on:submit.prevent="submitAuthorization">
-                            <label class="grid gap-1 text-sm font-medium">
-                                Card PIN
-                                <input type="password" x-model="pin" inputmode="numeric" autocomplete="off" required class="rounded-md border-slate-300">
-                            </label>
-                            <p class="text-sm text-amber-900">Your PIN is encrypted in this browser before it is sent for authorization.</p>
-                            <button type="submit" :disabled="processing" class="rounded-lg bg-brand-navy px-5 py-3 font-semibold text-white disabled:opacity-60">Authorize payment</button>
-                        </form>
-                    @elseif ($paymentChallenge === 'requires_otp')
-                        <form class="mt-5 grid gap-3 rounded-lg border border-amber-200 bg-amber-50 p-4" x-on:submit.prevent="submitAuthorization">
-                            <label class="grid gap-1 text-sm font-medium">
-                                One-time passcode
-                                <input type="text" wire:model="authorizationCode" inputmode="numeric" autocomplete="one-time-code" required class="rounded-md border-slate-300">
-                                @error('authorizationCode')<span class="text-red-700">{{ $message }}</span>@enderror
-                            </label>
-                            <button type="submit" :disabled="processing" class="rounded-lg bg-brand-navy px-5 py-3 font-semibold text-white disabled:opacity-60">Verify passcode</button>
-                        </form>
-                    @endif
 
                     <p x-cloak x-show="error" x-text="error" class="mt-4 rounded-md bg-red-50 p-3 text-sm text-red-800" role="alert"></p>
 
@@ -110,104 +91,11 @@
                             </p>
                         @endif
 
-                        @if ($paymentDetailsStep)
-                        <div class="grid gap-4 rounded-lg border border-slate-200 p-4 sm:col-span-2 sm:grid-cols-2">
-                            <div class="sm:col-span-2">
-                                <h3 class="font-semibold text-brand-navy">Billing details</h3>
-                                <p class="mt-1 text-sm text-slate-600">Flutterwave requires these details to create a secure payment request. Card numbers and CVV are encrypted in your browser and are not sent to the academy server.</p>
-                            </div>
-                            <label class="grid gap-1 text-sm font-medium">First name
-                                <input type="text" wire:model="billing.first_name" autocomplete="given-name" required class="rounded-md border-slate-300">
-                                @error('billing.first_name')<span class="text-red-700">{{ $message }}</span>@enderror
-                            </label>
-                            <label class="grid gap-1 text-sm font-medium">Last name
-                                <input type="text" wire:model="billing.last_name" autocomplete="family-name" required class="rounded-md border-slate-300">
-                                @error('billing.last_name')<span class="text-red-700">{{ $message }}</span>@enderror
-                            </label>
-                            <label class="grid gap-1 text-sm font-medium">Account email
-                                <input type="email" value="{{ auth()->user()->email }}" readonly class="rounded-md border-slate-300 bg-slate-50">
-                            </label>
-                            <label class="grid gap-1 text-sm font-medium">Phone number (digits only)
-                                <input type="tel" wire:model="billing.phone_number" inputmode="numeric" autocomplete="tel-national" required class="rounded-md border-slate-300">
-                                @error('billing.phone_number')<span class="text-red-700">{{ $message }}</span>@enderror
-                            </label>
-                        </div>
-
-                        <label class="grid gap-1 text-sm font-medium sm:col-span-2">
-                            Payment method
-                            <select wire:model.live="paymentMethod" x-on:change="clearCard" class="rounded-md border-slate-300">
-                                @foreach ($paymentMethods as $value => $label)
-                                    <option value="{{ $value }}" @disabled(! $supportsPaymentMethod($value, $feeCurrency))>
-                                        {{ $label }}{{ $supportsPaymentMethod($value, $feeCurrency) ? '' : ' (unavailable for '.$feeCurrency.')' }}
-                                    </option>
-                                @endforeach
-                            </select>
-                            @error('paymentMethod')<span class="text-red-700">{{ $message }}</span>@enderror
-                        </label>
-
-                        <section x-show="$wire.paymentMethod === 'card'" class="grid gap-4 rounded-lg border border-slate-200 p-4 sm:col-span-2 sm:grid-cols-2">
-                            <h3 class="font-semibold text-brand-navy sm:col-span-2">Card details</h3>
-                            <p class="text-xs text-slate-600 sm:col-span-2">Card data is encrypted in this browser before it is sent to Flutterwave.</p>
-                            <label class="grid gap-1 text-sm font-medium sm:col-span-2">Card number
-                                <input type="text" x-model="cardNumber" inputmode="numeric" autocomplete="cc-number" maxlength="23" x-bind:required="$wire.paymentMethod === 'card'" class="rounded-md border-slate-300">
-                            </label>
-                            <label class="grid gap-1 text-sm font-medium">Expiry month
-                                <input type="text" x-model="expiryMonth" inputmode="numeric" autocomplete="cc-exp-month" maxlength="2" placeholder="MM" x-bind:required="$wire.paymentMethod === 'card'" class="rounded-md border-slate-300">
-                            </label>
-                            <label class="grid gap-1 text-sm font-medium">Expiry year
-                                <input type="text" x-model="expiryYear" inputmode="numeric" autocomplete="cc-exp-year" maxlength="4" placeholder="YY or YYYY" x-bind:required="$wire.paymentMethod === 'card'" class="rounded-md border-slate-300">
-                            </label>
-                            <label class="grid gap-1 text-sm font-medium">CVV
-                                <input type="password" x-model="cardCvv" inputmode="numeric" autocomplete="cc-csc" maxlength="4" x-bind:required="$wire.paymentMethod === 'card'" class="rounded-md border-slate-300">
-                            </label>
-                        </section>
-
-                        @if ($paymentMethod === 'bank_transfer')
-                            <p class="rounded-md bg-slate-50 p-3 text-sm text-slate-700 sm:col-span-2">A unique virtual bank account instruction will be generated for this payment.</p>
-                        @elseif ($paymentMethod === 'mobile_money')
-                            <div class="grid gap-4 rounded-lg border border-slate-200 p-4 sm:col-span-2 sm:grid-cols-2">
-                                <label class="grid gap-1 text-sm font-medium">Mobile money country calling code
-                                    <input type="text" wire:model="mobileMoney.country_code" inputmode="numeric" required class="rounded-md border-slate-300">
-                                    @error('mobileMoney.country_code')<span class="text-red-700">{{ $message }}</span>@enderror
-                                </label>
-                                <label class="grid gap-1 text-sm font-medium">Mobile money network
-                                    <input type="text" wire:model="mobileMoney.network" placeholder="For example, MTN" required class="rounded-md border-slate-300">
-                                    @error('mobileMoney.network')<span class="text-red-700">{{ $message }}</span>@enderror
-                                </label>
-                                <label class="grid gap-1 text-sm font-medium">Mobile wallet phone number
-                                    <input type="tel" wire:model="mobileMoney.phone_number" inputmode="numeric" required class="rounded-md border-slate-300">
-                                    @error('mobileMoney.phone_number')<span class="text-red-700">{{ $message }}</span>@enderror
-                                </label>
-                            </div>
-                        @elseif ($paymentMethod === 'ussd')
-                            <div class="grid gap-3 rounded-lg border border-slate-200 p-4 sm:col-span-2">
-                                <button type="button" wire:click="loadUssdBanks" wire:loading.attr="disabled" wire:target="loadUssdBanks" class="rounded-md border border-brand-navy px-3 py-2 text-sm font-semibold text-brand-navy justify-self-start disabled:opacity-60">Load supported banks</button>
-                                @if ($bankListError)<p class="text-sm text-red-700">{{ $bankListError }}</p>@endif
-                                <label class="grid gap-1 text-sm font-medium">Bank
-                                    <select wire:model="ussdBankCode" required class="rounded-md border-slate-300" @disabled(empty($supportedBanks))>
-                                        <option value="">Select a bank</option>
-                                        @foreach ($supportedBanks as $bank)<option wire:key="bank-{{ $bank['code'] }}" value="{{ $bank['code'] }}">{{ $bank['name'] }}</option>@endforeach
-                                    </select>
-                                    @error('ussdBankCode')<span class="text-red-700">{{ $message }}</span>@enderror
-                                </label>
-                            </div>
-                        @elseif ($paymentMethod === 'opay')
-                            <p class="rounded-md bg-slate-50 p-3 text-sm text-slate-700 sm:col-span-2">Flutterwave will redirect you to OPay authorization when the charge is created.</p>
-                        @endif
-                        @endif
-
                         @error('programme_family_id')<p class="text-sm text-red-700 sm:col-span-2">{{ $message }}</p>@enderror
-                        @if ($paymentDetailsStep)
-                            <button type="submit" :disabled="processing" wire:loading.attr="disabled" wire:target="start" class="rounded-lg bg-brand-navy px-5 py-3 font-semibold text-white disabled:opacity-60 sm:col-span-2">
-                                <span wire:loading.remove wire:target="start">Pay application fee with Flutterwave</span>
-                                <span wire:loading wire:target="start">Preparing secure payment…</span>
-                            </button>
-                        @else
-                            <button type="button" wire:click="proceedToPayment" wire:loading.attr="disabled" wire:target="proceedToPayment" class="rounded-lg bg-brand-navy px-5 py-3 font-semibold text-white disabled:opacity-60 sm:col-span-2">
-                                <span wire:loading.remove wire:target="proceedToPayment">Proceed to payment</span>
-                                <span wire:loading wire:target="proceedToPayment">Preparing payment details…</span>
-                            </button>
-                        @endif
+                        <button type="submit" :disabled="processing" wire:loading.attr="disabled" wire:target="start" class="rounded-lg bg-brand-navy px-5 py-3 font-semibold text-white disabled:opacity-60 sm:col-span-2">
+                            <span wire:loading.remove wire:target="start">Proceed to online payment</span>
+                            <span wire:loading wire:target="start">Opening Flutterwave checkout…</span>
+                        </button>
                     </form>
                 </div>
             @endif

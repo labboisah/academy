@@ -120,14 +120,15 @@ Route::post('/webhooks/flutterwave', function (
         abort(401);
     }
 
-    $checkoutMode = (string) config('services.flutterwave.checkout_mode', 'hosted');
-    $reference = $checkoutMode === 'hosted'
+    $checkoutMode = (string) config('services.flutterwave.checkout_mode', 'v3');
+    $legacyCheckout = in_array($checkoutMode, ['hosted', 'v3'], true);
+    $reference = $legacyCheckout
         ? (string) $request->input('data.tx_ref', '')
         : (string) $request->input('data.reference', '');
-    $verifyReference = $checkoutMode === 'hosted'
+    $verifyReference = $legacyCheckout
         ? (string) $request->input('data.id', $reference)
         : (string) $request->input('data.id', $reference);
-    $completedEvent = $checkoutMode === 'hosted'
+    $completedEvent = $legacyCheckout
         ? $request->input('event') === 'charge.completed'
         : $request->input('type') === 'charge.completed';
     if ($reference === '' || ! $completedEvent) {

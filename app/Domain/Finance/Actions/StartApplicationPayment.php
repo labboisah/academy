@@ -53,7 +53,11 @@ class StartApplicationPayment
             ]);
         }
 
-        $hostedCheckout = (string) config('services.flutterwave.checkout_mode', 'hosted') === 'hosted';
+        $hostedCheckout = in_array(
+            (string) config('services.flutterwave.checkout_mode', 'v3'),
+            ['hosted', 'v3'],
+            true,
+        );
         if (! $hostedCheckout
             && ((string) config('services.flutterwave.client_id') === ''
                 || (string) config('services.flutterwave.client_secret') === '')) {
@@ -63,12 +67,14 @@ class StartApplicationPayment
             throw new RuntimeException('Flutterwave hosted checkout is not configured.');
         }
 
-        $validatedCustomer = Validator::make($customerDetails, [
-            'name.first' => ['required', 'string', 'max:80'],
-            'name.last' => ['required', 'string', 'max:80'],
-            'phone.country_code' => ['required', 'regex:/^\d{1,4}$/'],
-            'phone.number' => ['required', 'regex:/^\d{7,15}$/'],
-        ])->validate();
+        $validatedCustomer = $hostedCheckout
+            ? $customerDetails
+            : Validator::make($customerDetails, [
+                'name.first' => ['required', 'string', 'max:80'],
+                'name.last' => ['required', 'string', 'max:80'],
+                'phone.country_code' => ['required', 'regex:/^\d{1,4}$/'],
+                'phone.number' => ['required', 'regex:/^\d{7,15}$/'],
+            ])->validate();
 
         $method = $paymentMethod['type'] ?? null;
         if (! is_string($method)
@@ -79,7 +85,9 @@ class StartApplicationPayment
             ]);
         }
 
-        $paymentMethod = Validator::make($paymentMethod, match ($method) {
+        $paymentMethod = Validator::make($paymentMethod, $hostedCheckout ? [
+            'type' => ['required', 'in:hosted,v3'],
+        ] : match ($method) {
             'hosted' => ['type' => ['required', 'in:hosted']],
             'card' => [
                 'type' => ['required', 'in:card'],

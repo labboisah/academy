@@ -33,7 +33,7 @@ class FlutterwaveProvider implements PaymentProvider
         ?array $paymentMethod = null,
         ?string $idempotencyKey = null,
     ): array {
-        if ((string) config('services.flutterwave.checkout_mode', 'hosted') === 'hosted') {
+        if (in_array((string) config('services.flutterwave.checkout_mode', 'v3'), ['hosted', 'v3'], true)) {
             return $this->initializeHostedCheckout(
                 $reference,
                 $amount,
@@ -140,9 +140,13 @@ class FlutterwaveProvider implements PaymentProvider
         $data = is_array($responseData) ? ($responseData['data'] ?? null) : null;
         if (! is_array($data)
             || ($responseData['status'] ?? null) !== 'success'
-            || ! is_string($data['link'] ?? null)
-            || ($data['tx_ref'] ?? null) !== $reference) {
-            throw new RuntimeException('Flutterwave returned an invalid hosted checkout response.');
+            || ! is_string($data['link'] ?? null)) {
+            $message = is_string($responseData['message'] ?? null)
+                ? $responseData['message']
+                : 'Flutterwave returned an invalid hosted checkout response.';
+            report(new RuntimeException('Flutterwave V3 payments error: '.$message, 0));
+
+            throw new RuntimeException($message);
         }
 
         return [
@@ -187,7 +191,7 @@ class FlutterwaveProvider implements PaymentProvider
      */
     public function verify(string $reference): array
     {
-        if ((string) config('services.flutterwave.checkout_mode', 'hosted') === 'hosted') {
+        if (in_array((string) config('services.flutterwave.checkout_mode', 'v3'), ['hosted', 'v3'], true)) {
             return $this->verifyHosted($reference);
         }
 
@@ -343,7 +347,7 @@ class FlutterwaveProvider implements PaymentProvider
 
     public function verifyWebhookSignature(string $rawBody, array $headers): bool
     {
-        if ((string) config('services.flutterwave.checkout_mode', 'hosted') === 'hosted') {
+        if (in_array((string) config('services.flutterwave.checkout_mode', 'v3'), ['hosted', 'v3'], true)) {
             $signatureHeader = $headers['verif-hash']
                 ?? $headers['Verif-Hash']
                 ?? null;

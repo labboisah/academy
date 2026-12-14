@@ -40,7 +40,7 @@ return [
     ],
 
     'flutterwave' => [
-        'checkout_mode' => env('FLUTTERWAVE_CHECKOUT_MODE', 'v4'),
+        'checkout_mode' => env('FLUTTERWAVE_CHECKOUT_MODE', 'v3'),
         'secret' => env('FLUTTERWAVE_SECRET_KEY'),
         'public_key' => env('FLUTTERWAVE_PUBLIC_KEY'),
         'client_id' => env('FLUTTERWAVE_CLIENT_ID'),

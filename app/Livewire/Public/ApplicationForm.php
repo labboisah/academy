@@ -4,20 +4,14 @@ namespace App\Livewire\Public;
 
 use App\Domain\Admissions\Actions\SaveApplication;
 use App\Domain\Admissions\Actions\StartApplication;
-use App\Domain\Finance\Actions\AuthorizeApplicationPayment;
 use App\Domain\Finance\Actions\StartApplicationPayment;
-use App\Domain\Finance\Providers\FlutterwaveProvider;
 use App\Models\AcademicSession;
 use App\Models\Application;
 use App\Models\CourseModule;
-use App\Models\Payment;
 use App\Models\ProgrammeFamily;
 use Brick\Math\BigDecimal;
 use Illuminate\Database\Eloquent\Collection;
-use Illuminate\Http\Client\ConnectionException;
-use Illuminate\Http\Client\RequestException;
 use Illuminate\Validation\Rule;
-use Illuminate\Validation\ValidationException;
 use Livewire\Component;
 use Livewire\WithFileUploads;
 
@@ -33,46 +27,13 @@ class ApplicationForm extends Component
 
     public int|string|null $academicSessionId = null;
 
-    public bool $paymentDetailsStep = false;
-
-    public array $billing = [
-        'first_name' => '',
-        'last_name' => '',
-        'phone_number' => '',
-    ];
-
-    public string $paymentMethod = 'card';
-
-    public array $mobileMoney = [
-        'country_code' => '234',
-        'network' => '',
-        'phone_number' => '',
-    ];
-
-    public string $ussdBankCode = '';
-
-    /** @var array<string, string> */
-    public array $encryptedCard = [];
-
-    /** @var array<int, array{code: string, name: string}> */
-    public array $supportedBanks = [];
-
-    public ?string $bankListError = null;
-
     public ?int $pendingPaymentId = null;
 
     public ?string $paymentReference = null;
 
     public ?string $paymentMessage = null;
 
-    public ?string $paymentChallenge = null;
-
     public ?array $paymentInstruction = null;
-
-    public string $authorizationCode = '';
-
-    /** @var array<string, string> */
-    public array $encryptedPin = [];
 
     public array $personal = [
         'first_name' => '',
@@ -133,10 +94,6 @@ class ApplicationForm extends Component
         $this->applicationId = $applicationId;
 
         if ($applicationId === null) {
-            $name = preg_split('/\s+/', trim((string) auth()->user()?->name), 2) ?: [];
-            $this->billing['first_name'] = $name[0] ?? '';
-            $this->billing['last_name'] = $name[1] ?? '';
-
             $retryApplicationId = request()->query('application');
             if (is_numeric($retryApplicationId)) {
                 $application = Application::query()
@@ -169,59 +126,13 @@ class ApplicationForm extends Component
     public function updatedProgrammeFamilyId(): void
     {
         $this->programmeId = null;
-        $this->paymentMethod = 'card';
-        $this->paymentDetailsStep = false;
-    }
-
-    public function proceedToPayment(): void
-    {
-        abort_unless(auth()->check(), 403);
-        $this->validate([
-            'programmeFamilyId' => [
-                'required',
-                'integer',
-                Rule::exists('programme_families', 'id')->where('status', 'active'),
-            ],
-            'programmeId' => [
-                'required',
-                'integer',
-                Rule::exists('admission_programmes', 'id')
-                    ->where('programme_family_id', $this->programmeFamilyId)
-                    ->where('status', 'active'),
-            ],
-            'academicSessionId' => [
-                'required',
-                'integer',
-                Rule::exists('academic_sessions', 'id')->where('status', 'active'),
-            ],
-        ]);
-
-        $this->paymentDetailsStep = true;
-    }
-
-    public function loadUssdBanks(FlutterwaveProvider $flutterwave): void
-    {
-        $this->bankListError = null;
-
-        try {
-            $this->supportedBanks = $flutterwave->banks();
-        } catch (ConnectionException|RequestException $exception) {
-            report($exception);
-            $this->bankListError = 'The bank list could not be loaded. Please try again.';
-        }
     }
 
     public function start(
         StartApplication $startApplication,
         StartApplicationPayment $startPayment,
-        FlutterwaveProvider $flutterwave,
     ): mixed {
         abort_unless(auth()->check(), 403);
-        if (! $this->paymentDetailsStep) {
-            throw ValidationException::withMessages([
-                'programmeFamilyId' => 'Proceed to payment before continuing.',
-            ]);
-        }
         $validated = $this->validate([
             'programmeFamilyId' => [
                 'required',
@@ -240,82 +151,7 @@ class ApplicationForm extends Component
                 'integer',
                 Rule::exists('academic_sessions', 'id')->where('status', 'active'),
             ],
-            'paymentMethod' => ['required', Rule::in(['card', 'bank_transfer', 'mobile_money', 'opay', 'ussd'])],
-            'billing.first_name' => ['required', 'string', 'max:80'],
-            'billing.last_name' => ['required', 'string', 'max:80'],
-            'billing.phone_number' => ['required', 'regex:/^\d{7,15}$/'],
-            'mobileMoney.country_code' => [
-                Rule::requiredIf($this->paymentMethod === 'mobile_money'),
-                'nullable',
-                'regex:/^\d{1,4}$/',
-            ],
-            'mobileMoney.network' => [
-                Rule::requiredIf($this->paymentMethod === 'mobile_money'),
-                'nullable',
-                'string',
-                'max:50',
-            ],
-            'mobileMoney.phone_number' => [
-                Rule::requiredIf($this->paymentMethod === 'mobile_money'),
-                'nullable',
-                'regex:/^\d{7,15}$/',
-            ],
-            'ussdBankCode' => [
-                Rule::requiredIf($this->paymentMethod === 'ussd'),
-                'nullable',
-                'string',
-                'max:10',
-            ],
-            'encryptedCard' => ['array'],
-            'encryptedCard.nonce' => [
-                Rule::requiredIf($this->paymentMethod === 'card'),
-                'nullable',
-                'regex:/^[A-Za-z0-9]{12}$/',
-            ],
-            'encryptedCard.encrypted_card_number' => [
-                Rule::requiredIf($this->paymentMethod === 'card'),
-                'nullable',
-                'string',
-                'max:512',
-            ],
-            'encryptedCard.encrypted_expiry_month' => [
-                Rule::requiredIf($this->paymentMethod === 'card'),
-                'nullable',
-                'string',
-                'max:512',
-            ],
-            'encryptedCard.encrypted_expiry_year' => [
-                Rule::requiredIf($this->paymentMethod === 'card'),
-                'nullable',
-                'string',
-                'max:512',
-            ],
-            'encryptedCard.encrypted_cvv' => [
-                Rule::requiredIf($this->paymentMethod === 'card'),
-                'nullable',
-                'string',
-                'max:512',
-            ],
         ]);
-
-        $family = ProgrammeFamily::query()->findOrFail((int) $validated['programmeFamilyId']);
-        if ($validated['paymentMethod'] !== 'hosted'
-            && ! FlutterwaveProvider::supportsMethod($validated['paymentMethod'], $family->fee_currency)) {
-            throw ValidationException::withMessages([
-                'paymentMethod' => 'This payment method is not available for the application fee currency.',
-            ]);
-        }
-
-        if ($validated['paymentMethod'] === 'ussd'
-            && ! in_array(
-                $validated['ussdBankCode'],
-                array_column($flutterwave->banks(), 'code'),
-                true,
-            )) {
-            throw ValidationException::withMessages([
-                'ussdBankCode' => 'Select a bank from the current Flutterwave bank list.',
-            ]);
-        }
 
         $application = $startApplication->execute(
             auth()->user(),
@@ -328,33 +164,17 @@ class ApplicationForm extends Component
             return redirect()->route('admissions.application.edit', $application);
         }
 
-        $validatedPaymentMethod = $validated['paymentMethod'] === 'hosted'
-            ? ['type' => 'hosted']
-            : ['type' => $validated['paymentMethod']];
-        if ($validated['paymentMethod'] === 'card') {
-            $validatedPaymentMethod['card'] = $validated['encryptedCard'];
-        } elseif ($validated['paymentMethod'] === 'mobile_money') {
-            $validatedPaymentMethod['mobile_money'] = [
-                'country_code' => $validated['mobileMoney']['country_code'],
-                'network' => $validated['mobileMoney']['network'],
-                'phone_number' => $validated['mobileMoney']['phone_number'],
-            ];
-        } elseif ($validated['paymentMethod'] === 'ussd') {
-            $validatedPaymentMethod['ussd'] = ['account_bank' => $validated['ussdBankCode']];
-        }
+        $validatedPaymentMethod = ['type' => 'v3'];
 
         try {
+            $nameParts = preg_split('/\s+/', trim((string) auth()->user()->name), 2) ?: [];
             $checkout = $startPayment->execute(
                 auth()->user(),
                 $application,
                 [
                     'name' => [
-                        'first' => $validated['billing']['first_name'],
-                        'last' => $validated['billing']['last_name'],
-                    ],
-                    'phone' => [
-                        'country_code' => '234',
-                        'number' => $validated['billing']['phone_number'],
+                        'first' => $nameParts[0] ?? 'Applicant',
+                        'last' => $nameParts[1] ?? '',
                     ],
                 ],
                 $validatedPaymentMethod,
@@ -372,14 +192,10 @@ class ApplicationForm extends Component
             return null;
         }
 
-        $this->encryptedCard = [];
         $this->pendingPaymentId = $checkout['payment_id'];
         $this->paymentReference = $checkout['reference'];
         $this->paymentInstruction = is_array($checkout['next_action']['payment_instruction'] ?? null)
             ? $checkout['next_action']['payment_instruction']
-            : null;
-        $this->paymentChallenge = in_array($checkout['next_action']['type'] ?? null, ['requires_pin', 'requires_otp'], true)
-            ? $checkout['next_action']['type']
             : null;
         $this->paymentMessage = $checkout['status'] === 'successful'
             ? 'Your application fee has been verified.'
@@ -391,61 +207,6 @@ class ApplicationForm extends Component
 
         if (is_string($checkout['checkout_url']) && $checkout['checkout_url'] !== '') {
             return redirect()->away($checkout['checkout_url']);
-        }
-
-        return null;
-    }
-
-    public function authorizePayment(AuthorizeApplicationPayment $authorizePayment): mixed
-    {
-        abort_unless(auth()->check() && $this->pendingPaymentId !== null, 403);
-
-        if ($this->paymentChallenge === 'requires_pin') {
-            $validated = $this->validate([
-                'encryptedPin.nonce' => ['required', 'regex:/^[A-Za-z0-9]{12}$/'],
-                'encryptedPin.encrypted_pin' => ['required', 'string', 'max:512'],
-            ]);
-            $authorization = [
-                'type' => 'pin',
-                'pin' => $validated['encryptedPin'],
-            ];
-        } elseif ($this->paymentChallenge === 'requires_otp') {
-            $validated = $this->validate([
-                'authorizationCode' => ['required', 'digits_between:4,8'],
-            ]);
-            $authorization = [
-                'type' => 'otp',
-                'otp' => ['code' => $validated['authorizationCode']],
-            ];
-        } else {
-            throw ValidationException::withMessages([
-                'authorizationCode' => 'There is no active payment authorization step.',
-            ]);
-        }
-
-        $payment = Payment::query()
-            ->whereKey($this->pendingPaymentId)
-            ->where('application_id', $this->ownedApplicationForPayment()->id)
-            ->firstOrFail();
-        $result = $authorizePayment->execute(auth()->user(), $payment, $authorization);
-        $this->paymentChallenge = in_array($result['next_action']['type'] ?? null, ['requires_pin', 'requires_otp'], true)
-            ? $result['next_action']['type']
-            : null;
-        $this->paymentInstruction = is_array($result['next_action']['payment_instruction'] ?? null)
-            ? $result['next_action']['payment_instruction']
-            : null;
-        $this->authorizationCode = '';
-        $this->encryptedPin = [];
-        $this->paymentMessage = $result['status'] === 'successful'
-            ? 'Your application fee has been verified.'
-            : 'Your payment is awaiting Flutterwave confirmation.';
-
-        if (is_string($result['checkout_url']) && $result['checkout_url'] !== '') {
-            return redirect()->away($result['checkout_url']);
-        }
-
-        if ($result['status'] === 'successful') {
-            return redirect()->route('admissions.application.edit', $this->ownedApplicationForPayment());
         }
 
         return null;
@@ -513,15 +274,6 @@ class ApplicationForm extends Component
 
         return view('livewire.public.application-form', [
             'families' => $families,
-            'paymentMethods' => [
-                'card' => 'Card',
-                'bank_transfer' => 'Bank transfer',
-                'mobile_money' => 'Mobile money',
-                'ussd' => 'USSD',
-                'opay' => 'OPay',
-            ],
-            'supportsPaymentMethod' => fn (string $method, string $currency): bool => FlutterwaveProvider::supportsMethod($method, $currency),
-            'encryptionKey' => config('services.flutterwave.encryption_key'),
             'programmes' => $families
                 ->firstWhere('id', (int) $this->programmeFamilyId)
                 ?->programmes ?? collect(),
