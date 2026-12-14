@@ -32,6 +32,35 @@ class AcademyConfigurationTest extends TestCase
         return $user;
     }
 
+    public function test_only_super_admin_can_update_payment_charge_settings(): void
+    {
+        $superAdmin = User::factory()->create(['status' => 'active']);
+        $superAdmin->assignRole('Super Admin');
+
+        Livewire::actingAs($superAdmin)
+            ->test(AcademyConfiguration::class)
+            ->set('paymentSettings.gateway_charge_percentage', '3.00')
+            ->set('paymentSettings.gateway_vat_percentage', '7.50')
+            ->set('paymentSettings.academy_profit_percentage', '25.00')
+            ->set('paymentSettings.academy_vat_percentage', '7.50')
+            ->call('savePaymentSettings')
+            ->assertHasNoErrors();
+
+        $this->assertDatabaseHas('payment_settings', [
+            'gateway_charge_percentage' => '3.00',
+            'gateway_vat_percentage' => '7.50',
+            'academy_profit_percentage' => '25.00',
+            'academy_vat_percentage' => '7.50',
+        ]);
+
+        $academyAdmin = $this->admin();
+        Livewire::actingAs($academyAdmin)
+            ->test(AcademyConfiguration::class)
+            ->set('paymentSettings.gateway_charge_percentage', '4.00')
+            ->call('savePaymentSettings')
+            ->assertForbidden();
+    }
+
     public function test_admin_can_open_configuration_route(): void
     {
         $this->actingAs($this->admin())

@@ -23,7 +23,7 @@ class AdminDashboardTest extends TestCase
             ->assertSeeText('Academy configuration and management')
             ->assertSee(route('admin.academy.configuration'))
             ->assertSee(route('admin.admissions.setup'))
-            ->assertSee(route('admin.academics'))
+            ->assertSee(route('admin.academics.catalog', ['section' => 'programmes']))
             ->assertSeeText('Academy overview')
             ->assertSee('aria-label="Workspace navigation"', false)
             ->assertDontSee('id="site-footer"', false)

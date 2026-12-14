@@ -86,6 +86,44 @@ class FinanceTest extends TestCase
         ]);
     }
 
+    public function test_invoice_adds_gateway_charge_gateway_vat_and_academy_vat(): void
+    {
+        $invoice = Invoice::query()->create([
+            'student_enrolment_id' => $this->enrolment->id,
+            'invoice_number' => 'INV-3000',
+            'currency' => 'NGN',
+            'subtotal' => '0.00',
+            'discount_total' => '0.00',
+            'gateway_charge_percentage' => '2.00',
+            'gateway_vat_percentage' => '7.50',
+            'academy_profit_percentage' => '20.00',
+            'academy_vat_percentage' => '7.50',
+            'total' => '0.00',
+            'paid_amount' => '0.00',
+            'balance' => '0.00',
+            'status' => 'pending',
+        ]);
+        InvoiceItem::query()->create([
+            'invoice_id' => $invoice->id,
+            'description' => 'Application fee',
+            'fee_type' => 'application',
+            'quantity' => '1',
+            'unit_amount' => '3000.00',
+            'line_total' => '3000.00',
+        ]);
+
+        $values = app(InvoiceCalculator::class)->execute($invoice);
+
+        $this->assertSame('3000.00', $values['subtotal']);
+        $this->assertSame('60.00', $values['gateway_charge']);
+        $this->assertSame('4.50', $values['gateway_vat']);
+        $this->assertSame('64.50', $values['transaction_charges']);
+        $this->assertSame('600.00', $values['academy_profit']);
+        $this->assertSame('45.00', $values['academy_vat']);
+        $this->assertSame('3109.50', $values['total']);
+        $this->assertSame('3109.50', $values['balance']);
+    }
+
     public function test_invoice_calculation_uses_decimal_totals_and_discount(): void
     {
         $invoice = $this->createInvoice();
@@ -100,8 +138,13 @@ class FinanceTest extends TestCase
 
         $this->assertSame('250.00', $values['subtotal']);
         $this->assertSame('25.00', $values['discount_total']);
-        $this->assertSame('225.00', $values['total']);
-        $this->assertSame('225.00', $values['balance']);
+        $this->assertSame('4.50', $values['gateway_charge']);
+        $this->assertSame('0.34', $values['gateway_vat']);
+        $this->assertSame('4.84', $values['transaction_charges']);
+        $this->assertSame('45.00', $values['academy_profit']);
+        $this->assertSame('3.38', $values['academy_vat']);
+        $this->assertSame('233.22', $values['total']);
+        $this->assertSame('233.22', $values['balance']);
     }
 
     public function test_partial_and_overallocation_are_rejected(): void
@@ -118,7 +161,7 @@ class FinanceTest extends TestCase
         app(AllocatePayment::class)->execute($payment, $invoice, '50.00');
         $invoice->refresh();
         $this->assertSame('50.00', $invoice->paid_amount);
-        $this->assertSame('200.00', $invoice->balance);
+        $this->assertSame('209.13', $invoice->balance);
 
         $this->expectException(ValidationException::class);
         app(AllocatePayment::class)->execute($payment, $invoice, '51.00');
@@ -411,7 +454,7 @@ class FinanceTest extends TestCase
                 return Http::response([
                     'data' => [
                         'status' => 'success',
-                        'amount' => 25000,
+                        'amount' => 25913,
                         'currency' => 'NGN',
                         'reference' => $reference,
                     ],
@@ -452,7 +495,7 @@ class FinanceTest extends TestCase
         $this->assertDatabaseHas('payment_allocations', [
             'payment_id' => $payment->id,
             'invoice_id' => $invoice->id,
-            'amount' => '250.00',
+            'amount' => '259.13',
         ]);
         $this->assertSame('0.00', $invoice->refresh()->balance);
 
@@ -463,7 +506,7 @@ class FinanceTest extends TestCase
             ->assertSee('Payment receipt');
 
         Http::assertSent(fn (ClientRequest $request) => str_ends_with($request->url(), '/transaction/initialize')
-                && $request['amount'] === 25000
+                && $request['amount'] === 25913
         );
     }
 
@@ -570,12 +613,37 @@ class FinanceTest extends TestCase
 
         $invoice = app(GenerateInvoice::class)->execute($this->enrolment, $structure);
 
-        $this->assertSame('125.50', $invoice->total);
-        $this->assertDatabaseHas('invoice_items', [
-            'invoice_id' => $invoice->id,
-            'fee_type' => 'tuition',
-            'line_total' => '125.50',
-        ]);
+        $this->assertSame('130.08', $invoice->total);
+    }
+
+    public function test_candidate_can_view_and_download_a_legacy_tuition_invoice(): void
+    {
+        $invoice = $this->createInvoice();
+
+        $this->actingAs($this->studentUser)
+            ->get(route('admissions.invoices'))
+            ->assertOk()
+            ->assertSee($invoice->invoice_number)
+            ->assertSeeText('VAT (7.5%)')
+            ->assertDontSeeText('Academy VAT');
+
+        $this->get(route('admissions.invoices.show', $invoice))
+            ->assertOk()
+            ->assertSeeText('Transaction charges')
+            ->assertSeeText('VAT (7.5%)')
+            ->assertDontSeeText('Gateway charge')
+            ->assertDontSeeText('Gateway VAT')
+            ->assertDontSeeText('Academy VAT');
+
+        $pdfHtml = view('finance.invoice', ['invoice' => $invoice])->render();
+        $this->assertStringContainsString('VAT (7.5%)', $pdfHtml);
+        $this->assertStringNotContainsString('Gateway charge', $pdfHtml);
+        $this->assertStringNotContainsString('Gateway VAT', $pdfHtml);
+        $this->assertStringNotContainsString('Academy VAT', $pdfHtml);
+
+        $this->get(route('admissions.invoices.download', $invoice))
+            ->assertOk()
+            ->assertHeader('Content-Type', 'application/pdf');
     }
 
     public function test_refund_requires_permission_and_cannot_exceed_payment(): void

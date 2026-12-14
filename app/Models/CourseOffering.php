@@ -50,4 +50,29 @@ class CourseOffering extends Model
     {
         return $this->hasMany(Assignment::class);
     }
+
+    public function assessmentComponents(): HasMany
+    {
+        return $this->hasMany(AssessmentComponent::class);
+    }
+
+    public function examDefinitions(): HasMany
+    {
+        return $this->hasMany(ExamDefinition::class);
+    }
+
+    public function attendanceSessions(): HasMany
+    {
+        return $this->hasMany(AttendanceSession::class);
+    }
+
+    public function hasAcademicRecords(): bool
+    {
+        return $this->schedules()->exists()
+            || $this->studentEnrolments()->exists()
+            || $this->assignments()->exists()
+            || $this->assessmentComponents()->exists()
+            || $this->examDefinitions()->exists()
+            || $this->attendanceSessions()->exists();
+    }
 }

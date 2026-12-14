@@ -5,6 +5,7 @@ namespace App\Domain\Finance\Actions;
 use App\Models\FeeStructure;
 use App\Models\Invoice;
 use App\Models\InvoiceItem;
+use App\Models\PaymentSetting;
 use App\Models\StudentEnrolment;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -21,12 +22,27 @@ class GenerateInvoice
                 throw new \InvalidArgumentException('Fee structure does not match the student enrolment.');
             }
 
+            $settings = PaymentSetting::query()->first();
+            if (! $settings) {
+                $settings = PaymentSetting::query()->create([
+                    'gateway_charge_percentage' => '2.00',
+                    'gateway_vat_percentage' => '7.50',
+                    'academy_profit_percentage' => '20.00',
+                    'academy_vat_percentage' => '7.50',
+                ]);
+            }
+
             $invoice = Invoice::query()->create([
                 'student_enrolment_id' => $enrolment->id,
                 'invoice_number' => 'INV-'.now()->format('Y').'-'.Str::upper(Str::random(10)),
                 'currency' => $feeStructure->status === 'active'
                     ? config('finance.currency', 'NGN')
                     : 'NGN',
+                'invoice_type' => 'tuition',
+                'gateway_charge_percentage' => $settings->gateway_charge_percentage,
+                'gateway_vat_percentage' => $settings->gateway_vat_percentage,
+                'academy_profit_percentage' => $settings->academy_profit_percentage,
+                'academy_vat_percentage' => $settings->academy_vat_percentage,
                 'subtotal' => '0.00',
                 'discount_total' => '0.00',
                 'total' => '0.00',

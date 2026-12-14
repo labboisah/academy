@@ -301,7 +301,7 @@ class AcademicStructureTest extends TestCase
         $course = Course::query()->create(['name' => 'Mapped', 'code' => 'MAP', 'status' => 'active']);
 
         $this->actingAs($admin)
-            ->get(route('admin.academics'))
+            ->get(route('admin.academics.catalog', ['section' => 'programme-courses']))
             ->assertOk();
 
         ProgrammeCourse::query()->create([
@@ -323,7 +323,7 @@ class AcademicStructureTest extends TestCase
         $student = $this->createUserWithRole('Student');
 
         $this->actingAs($student)
-            ->get(route('admin.academics'))
+            ->get(route('admin.academics.catalog', ['section' => 'courses']))
             ->assertForbidden();
     }
 

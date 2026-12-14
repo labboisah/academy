@@ -4,8 +4,9 @@ namespace App\Livewire\Admin;
 
 use App\Domain\Admissions\Actions\ConfigureProgrammeFamily;
 use App\Domain\Identity\Actions\RecordActivity;
-use App\Models\AdmissionProgramme;
+use App\Models\Application;
 use App\Models\ProgrammeFamily;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Livewire\Component;
 
@@ -21,8 +22,7 @@ class AdmissionsConfiguration extends Component
         'status' => 'active',
     ];
 
-    /** @var array<int, int|string> */
-    public array $programmeIds = [];
+    public bool $showForm = false;
 
     public function mount(): void
     {
@@ -32,10 +32,18 @@ class AdmissionsConfiguration extends Component
     public function edit(int $familyId): void
     {
         abort_unless(auth()->user()?->hasPermissionTo('admissions.configure'), 403);
-        $family = ProgrammeFamily::query()->with('programmes')->findOrFail($familyId);
+        $family = ProgrammeFamily::query()->findOrFail($familyId);
         $this->familyId = $family->id;
         $this->family = $family->only(['name', 'code', 'application_fee', 'fee_currency', 'status']);
-        $this->programmeIds = $family->programmes->modelKeys();
+        $this->resetValidation();
+        $this->showForm = true;
+    }
+
+    public function startCreate(): void
+    {
+        abort_unless(auth()->user()?->hasPermissionTo('admissions.configure'), 403);
+        $this->resetForm();
+        $this->showForm = true;
     }
 
     public function save(
@@ -55,26 +63,49 @@ class AdmissionsConfiguration extends Component
             'family.application_fee' => ['required', 'numeric', 'gt:0', 'regex:/^\d+(?:\.\d{1,2})?$/'],
             'family.fee_currency' => ['required', 'string', 'size:3', 'regex:/^[A-Z]{3}$/'],
             'family.status' => ['required', Rule::in(['active', 'inactive'])],
-            'programmeIds' => ['array'],
-            'programmeIds.*' => ['required', 'integer', 'distinct', 'exists:admission_programmes,id'],
         ]);
 
+        $existingFamily = $this->familyId
+            ? ProgrammeFamily::query()->findOrFail($this->familyId)
+            : null;
         $family = $configureProgrammeFamily->execute(
             auth()->user(),
-            $this->familyId ? ProgrammeFamily::query()->findOrFail($this->familyId) : null,
+            $existingFamily,
             [
                 ...$validated['family'],
-                'programme_ids' => array_map('intval', $validated['programmeIds'] ?? []),
+                'programme_ids' => $existingFamily?->programmes()->pluck('id')->all() ?? [],
             ],
         );
         $activity->execute(auth()->user(), 'programme_family.saved', $family);
         $this->resetForm();
+        $this->showForm = false;
         session()->flash('status', 'Programme family and application fee saved.');
+    }
+
+    public function delete(int $familyId, RecordActivity $activity): void
+    {
+        abort_unless(auth()->user()?->hasPermissionTo('admissions.configure'), 403);
+        $family = ProgrammeFamily::query()->findOrFail($familyId);
+
+        if ($family->programmes()->exists()
+            || Application::query()->where('programme_family_id', $family->id)->exists()) {
+            $this->addError('delete', 'This family is assigned to programmes or applications and cannot be deleted.');
+
+            return;
+        }
+
+        DB::transaction(function () use ($family, $activity): void {
+            $family->delete();
+            $activity->execute(auth()->user(), 'programme_family.deleted', $family);
+        });
+
+        session()->flash('status', 'Programme family deleted.');
     }
 
     public function resetForm(): void
     {
-        $this->reset('familyId', 'programmeIds');
+        abort_unless(auth()->user()?->hasPermissionTo('admissions.configure'), 403);
+        $this->reset('familyId');
         $this->family = [
             'name' => '',
             'code' => '',
@@ -82,6 +113,14 @@ class AdmissionsConfiguration extends Component
             'fee_currency' => 'NGN',
             'status' => 'active',
         ];
+        $this->resetValidation();
+    }
+
+    public function cancelForm(): void
+    {
+        abort_unless(auth()->user()?->hasPermissionTo('admissions.configure'), 403);
+        $this->resetForm();
+        $this->showForm = false;
     }
 
     public function render()
@@ -89,8 +128,7 @@ class AdmissionsConfiguration extends Component
         abort_unless(auth()->user()?->hasPermissionTo('admissions.configure'), 403);
 
         return view('livewire.admin.admissions-configuration', [
-            'families' => ProgrammeFamily::query()->with('programmes')->orderBy('name')->get(),
-            'programmes' => AdmissionProgramme::query()->orderBy('name')->get(),
+            'families' => ProgrammeFamily::query()->withCount('programmes')->orderBy('name')->paginate(15),
         ]);
     }
 }

@@ -9,6 +9,7 @@ use App\Models\AcademyProfile;
 use App\Models\Classroom;
 use App\Models\Department;
 use App\Models\GradingScale;
+use App\Models\PaymentSetting;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Livewire\Component;
@@ -26,6 +27,8 @@ class AcademyConfiguration extends Component
     public array $gradingScale = [];
 
     public array $gradingItems = [];
+
+    public array $paymentSettings = [];
 
     public function mount(): void
     {
@@ -65,6 +68,13 @@ class AcademyConfiguration extends Component
             ['grade' => 'C', 'minimum_score' => '50.00', 'maximum_score' => '59.99', 'remark' => 'Good'],
             ['grade' => 'D', 'minimum_score' => '45.00', 'maximum_score' => '49.99', 'remark' => 'Pass'],
             ['grade' => 'F', 'minimum_score' => '0.00', 'maximum_score' => '44.99', 'remark' => 'Fail'],
+        ];
+        $settings = PaymentSetting::query()->first();
+        $this->paymentSettings = $settings ? $settings->toArray() : [
+            'gateway_charge_percentage' => '2.00',
+            'gateway_vat_percentage' => '7.50',
+            'academy_profit_percentage' => '20.00',
+            'academy_vat_percentage' => '7.50',
         ];
     }
 
@@ -189,6 +199,22 @@ class AcademyConfiguration extends Component
         $scale = $service->execute($scaleData, $this->gradingItems);
         $activity->execute(auth()->user(), 'grading_scale.created', $scale);
         session()->flash('status', 'Grading scale saved.');
+    }
+
+    public function savePaymentSettings(RecordActivity $activity): void
+    {
+        abort_unless(auth()->user()?->hasRole('Super Admin'), 403);
+        $data = $this->validate([
+            'paymentSettings.gateway_charge_percentage' => ['required', 'numeric', 'min:0', 'max:100'],
+            'paymentSettings.gateway_vat_percentage' => ['required', 'numeric', 'min:0', 'max:100'],
+            'paymentSettings.academy_profit_percentage' => ['required', 'numeric', 'min:0', 'max:100'],
+            'paymentSettings.academy_vat_percentage' => ['required', 'numeric', 'min:0', 'max:100'],
+        ])['paymentSettings'];
+
+        $settings = PaymentSetting::query()->first() ?? new PaymentSetting;
+        $settings->fill($data)->save();
+        $activity->execute(auth()->user(), 'payment_settings.updated', $settings);
+        session()->flash('status', 'Payment charge settings saved.');
     }
 
     public function render()

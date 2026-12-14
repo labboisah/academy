@@ -103,6 +103,32 @@
         </section>
     </div>
 
+    @if (auth()->user()?->hasRole('Super Admin'))
+        <section class="mt-8 rounded-lg border border-slate-200 bg-white p-5">
+            <h2 class="text-xl font-semibold">Payment charges and VAT</h2>
+            <p class="mt-1 text-sm text-slate-600">
+                Gateway charge is calculated on the invoice amount after discounts. Gateway VAT is calculated on the gateway charge.
+                Academy VAT is calculated on the configured profit percentage of the discounted invoice amount.
+            </p>
+            <form wire:submit="savePaymentSettings" class="mt-5 grid gap-4 sm:grid-cols-4">
+                <label class="grid gap-1 text-sm">Gateway charge (%)
+                    <input type="number" step="0.01" min="0" max="100" wire:model="paymentSettings.gateway_charge_percentage" class="rounded-md border-slate-300">
+                </label>
+                <label class="grid gap-1 text-sm">Gateway VAT (%)
+                    <input type="number" step="0.01" min="0" max="100" wire:model="paymentSettings.gateway_vat_percentage" class="rounded-md border-slate-300">
+                </label>
+                <label class="grid gap-1 text-sm">Academy profit base (%)
+                    <input type="number" step="0.01" min="0" max="100" wire:model="paymentSettings.academy_profit_percentage" class="rounded-md border-slate-300">
+                </label>
+                <label class="grid gap-1 text-sm">Academy VAT (%)
+                    <input type="number" step="0.01" min="0" max="100" wire:model="paymentSettings.academy_vat_percentage" class="rounded-md border-slate-300">
+                </label>
+                @error('paymentSettings.*')<p class="text-sm text-red-700 sm:col-span-4">{{ $message }}</p>@enderror
+                <button type="submit" class="w-fit rounded-md bg-indigo-700 px-4 py-2 text-sm font-medium text-white sm:col-span-4">Save payment settings</button>
+            </form>
+        </section>
+    @endif
+
     <section class="mt-8 rounded-lg border border-slate-200 bg-white p-5">
         <h2 class="text-xl font-semibold">Grading scale</h2>
         <form wire:submit="saveGradingScale" class="mt-5 grid gap-4">

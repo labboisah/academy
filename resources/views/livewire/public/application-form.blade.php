@@ -93,8 +93,8 @@
 
                         @error('programme_family_id')<p class="text-sm text-red-700 sm:col-span-2">{{ $message }}</p>@enderror
                         <button type="submit" :disabled="processing" wire:loading.attr="disabled" wire:target="start" class="rounded-lg bg-brand-navy px-5 py-3 font-semibold text-white disabled:opacity-60 sm:col-span-2">
-                            <span wire:loading.remove wire:target="start">Proceed to online payment</span>
-                            <span wire:loading wire:target="start">Opening Flutterwave checkout…</span>
+                            <span wire:loading.remove wire:target="start">Generate invoice</span>
+                            <span wire:loading wire:target="start">Generating invoice…</span>
                         </button>
                     </form>
                 </div>

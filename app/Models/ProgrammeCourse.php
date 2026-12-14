@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class ProgrammeCourse extends Model
 {
@@ -16,5 +17,15 @@ class ProgrammeCourse extends Model
             'sequence' => 'integer',
             'is_mandatory' => 'boolean',
         ];
+    }
+
+    public function programme(): BelongsTo
+    {
+        return $this->belongsTo(AdmissionProgramme::class, 'admission_programme_id');
+    }
+
+    public function course(): BelongsTo
+    {
+        return $this->belongsTo(Course::class);
     }
 }

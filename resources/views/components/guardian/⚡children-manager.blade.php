@@ -67,7 +67,7 @@ new class extends Component
         $this->activeChildId = $child->id;
         $this->loadChildren();
 
-        return redirect()->route('admissions.apply');
+        return redirect()->route('admissions.applications');
     }
 
     public function switchToOwnAccount(): mixed
@@ -76,7 +76,7 @@ new class extends Component
         $this->activeChildId = null;
         $this->loadChildren();
 
-        return redirect()->route('admissions.apply');
+        return redirect()->route('admissions.applications');
     }
 
     private function loadChildren(): void

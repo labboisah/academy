@@ -3,12 +3,15 @@
 namespace Tests\Feature;
 
 use App\Domain\Admissions\Actions\StartApplication;
+use App\Domain\Finance\Actions\GenerateApplicationInvoice;
+use App\Domain\Finance\Actions\InvoiceCalculator;
 use App\Domain\Finance\Actions\ReconcileApplicationPayment;
 use App\Domain\Finance\Actions\StartApplicationPayment;
 use App\Livewire\Public\ApplicationForm as ApplicationFormComponent;
 use App\Models\AcademicSession;
 use App\Models\AdmissionProgramme;
 use App\Models\Application;
+use App\Models\Invoice;
 use App\Models\Payment;
 use App\Models\ProgrammeFamily;
 use App\Models\User;
@@ -180,43 +183,50 @@ class ApplicationPaymentTest extends TestCase
         Http::assertSentCount(3);
     }
 
-    public function test_candidate_starts_v3_hosted_checkout_without_payment_details(): void
+    public function test_candidate_generates_application_invoice_before_checkout(): void
     {
         $user = User::factory()->create(['status' => 'active']);
         $application = $this->makeApplicationDraft($user);
         $this->configureFlutterwave('livewire-v3');
-        config(['services.flutterwave.checkout_mode' => 'v3']);
-        config(['services.flutterwave.secret' => 'test-v3-secret']);
         Http::preventStrayRequests();
-        Http::fake([
-            'https://api.flutterwave.com/v3/payments' => function (ClientRequest $request) {
-                return Http::response([
-                    'status' => 'success',
-                    'data' => [
-                        'link' => 'https://checkout.flutterwave.test/hosted',
-                    ],
-                ]);
-            },
-        ]);
         $this->actingAs($user);
 
-        Livewire::test(ApplicationFormComponent::class)
+        $livewire = Livewire::test(ApplicationFormComponent::class)
             ->assertDontSee('Billing details')
             ->set('programmeFamilyId', $application->programme_family_id)
             ->set('programmeId', $application->admission_programme_id)
             ->set('academicSessionId', $application->academic_session_id)
             ->assertDontSee('Billing details')
             ->call('start')
-            ->assertHasNoErrors()
-            ->assertSet('paymentMessage', 'Your payment is awaiting Flutterwave confirmation.')
-            ->assertRedirect('https://checkout.flutterwave.test/hosted');
+            ->assertHasNoErrors();
 
-        $this->assertDatabaseCount('payments', 1);
-        Http::assertSent(fn (ClientRequest $request): bool => str_ends_with(
-            $request->url(),
-            '/v3/payments',
-        ) && $request['tx_ref'] !== ''
-            && $request['amount'] === '5000.00');
+        $this->assertDatabaseCount('payments', 0);
+        $this->assertDatabaseCount('invoices', 1);
+        $invoice = Invoice::query()->firstOrFail();
+        $livewire->assertRedirect(route('admissions.invoices.show', $invoice));
+    }
+
+    public function test_recalculating_a_paid_application_invoice_preserves_its_verified_payment(): void
+    {
+        $user = User::factory()->create(['status' => 'active']);
+        $application = $this->makeApplicationDraft($user);
+        $invoice = app(GenerateApplicationInvoice::class)->execute($user, $application);
+        Payment::query()->create([
+            'provider' => 'flutterwave',
+            'provider_reference' => 'KBA-APP-PAID',
+            'idempotency_key' => 'application-paid-invoice',
+            'currency' => $invoice->currency,
+            'amount' => $invoice->total,
+            'status' => 'successful',
+            'invoice_id' => $invoice->id,
+            'application_id' => $application->id,
+        ]);
+
+        $values = app(InvoiceCalculator::class)->execute($invoice);
+
+        $this->assertSame($invoice->total, $values['paid_amount']);
+        $this->assertSame('0.00', $values['balance']);
+        $this->assertSame('paid', $invoice->refresh()->status);
     }
 
     public function test_hosted_checkout_redirects_to_flutterwave_and_accepts_the_v3_callback_reference(): void

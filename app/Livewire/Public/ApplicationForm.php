@@ -4,7 +4,7 @@ namespace App\Livewire\Public;
 
 use App\Domain\Admissions\Actions\SaveApplication;
 use App\Domain\Admissions\Actions\StartApplication;
-use App\Domain\Finance\Actions\StartApplicationPayment;
+use App\Domain\Finance\Actions\GenerateApplicationInvoice;
 use App\Models\AcademicSession;
 use App\Models\ApplicantProfile;
 use App\Models\Application;
@@ -201,7 +201,7 @@ class ApplicationForm extends Component
 
     public function start(
         StartApplication $startApplication,
-        StartApplicationPayment $startPayment,
+        GenerateApplicationInvoice $generateInvoice,
     ): mixed {
         abort_unless(auth()->check(), 403);
         $validated = $this->validate([
@@ -238,52 +238,9 @@ class ApplicationForm extends Component
             return redirect()->route('admissions.application.edit', $application);
         }
 
-        $validatedPaymentMethod = ['type' => 'v3'];
+        $invoice = $generateInvoice->execute(auth()->user(), $application);
 
-        try {
-            $nameParts = preg_split('/\s+/', trim((string) auth()->user()->name), 2) ?: [];
-            $checkout = $startPayment->execute(
-                auth()->user(),
-                $application,
-                [
-                    'name' => [
-                        'first' => $nameParts[0] ?? 'Applicant',
-                        'last' => $nameParts[1] ?? '',
-                    ],
-                ],
-                $validatedPaymentMethod,
-            );
-        } catch (ConnectionException|RequestException|\RuntimeException $exception) {
-            report($exception);
-            $message = $exception instanceof ConnectionException
-                ? 'Flutterwave could not be reached due to a temporary network or DNS connection issue. Please try again.'
-                : (str_contains($exception->getMessage(), 'Forbidden')
-                || str_contains($exception->getMessage(), 'HTTP 403')
-                    ? 'Flutterwave denied this payment request (403 Forbidden). Verify that the V4 sandbox credentials belong to the intended account and that direct-charge/payment-method features are approved for this account.'
-                    : $exception->getMessage());
-            $this->addError('paymentMethod', $message);
-
-            return null;
-        }
-
-        $this->pendingPaymentId = $checkout['payment_id'];
-        $this->paymentReference = $checkout['reference'];
-        $this->paymentInstruction = is_array($checkout['next_action']['payment_instruction'] ?? null)
-            ? $checkout['next_action']['payment_instruction']
-            : null;
-        $this->paymentMessage = $checkout['status'] === 'successful'
-            ? 'Your application fee has been verified.'
-            : 'Your payment is awaiting Flutterwave confirmation.';
-
-        if ($checkout['status'] === 'successful') {
-            return redirect()->route('admissions.application.edit', $application);
-        }
-
-        if (is_string($checkout['checkout_url']) && $checkout['checkout_url'] !== '') {
-            return redirect()->away($checkout['checkout_url']);
-        }
-
-        return null;
+        return redirect()->route('admissions.invoices.show', $invoice);
     }
 
     public function saveDraft(SaveApplication $saveApplication): void

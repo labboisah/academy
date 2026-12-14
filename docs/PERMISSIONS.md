@@ -26,7 +26,8 @@
 | `audit.view` | Read append-only audit history |
 | `academics.configuration.manage` | Manage academy profile, sessions, departments, classrooms and grading scales |
 | `admissions.documents.download` | Download private applicant documents |
-| `academics.structure.manage` | Manage courses, mappings, batches, offerings and schedules |
+| `admissions.configure` | Configure programme families and application fees |
+| `academics.structure.manage` | Manage programmes, courses, modules, batches, offerings, schedules and assessments |
 | `attendance.manage` | Manage attendance operations |
 | `attendance.mark` | Mark instructor attendance |
 | `attendance.correct` | Correct attendance with audit history |

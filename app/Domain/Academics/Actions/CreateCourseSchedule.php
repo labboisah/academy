@@ -10,7 +10,7 @@ use Illuminate\Validation\ValidationException;
 
 class CreateCourseSchedule
 {
-    public function execute(array $data): CourseSchedule
+    public function execute(array $data, ?CourseSchedule $schedule = null): CourseSchedule
     {
         $offering = CourseOffering::query()->with('batch', 'instructor')->findOrFail($data['course_offering_id']);
         $day = (int) $data['day_of_week'];
@@ -27,6 +27,9 @@ class CreateCourseSchedule
             ->where('starts_at', '<', $data['ends_at'])
             ->where('ends_at', '>', $data['starts_at'])
             ->where('course_offering_id', '!=', $offering->id);
+        if ($schedule !== null) {
+            $conflictQuery->whereKeyNot($schedule->id);
+        }
 
         $conflict = $conflictQuery
             ->where(function ($query) use ($offering, $data) {
@@ -63,13 +66,20 @@ class CreateCourseSchedule
             }
         }
 
-        return DB::transaction(fn () => CourseSchedule::query()->create([
-            'course_offering_id' => $offering->id,
-            'classroom_id' => $data['classroom_id'] ?? null,
-            'day_of_week' => $day,
-            'starts_at' => $data['starts_at'],
-            'ends_at' => $data['ends_at'],
-            'meeting_url' => $data['meeting_url'] ?? null,
-        ]));
+        return DB::transaction(function () use ($data, $day, $offering, $schedule): CourseSchedule {
+            $record = $schedule === null
+                ? new CourseSchedule
+                : CourseSchedule::query()->lockForUpdate()->findOrFail($schedule->id);
+            $record->fill([
+                'course_offering_id' => $offering->id,
+                'classroom_id' => $data['classroom_id'] ?? null,
+                'day_of_week' => $day,
+                'starts_at' => $data['starts_at'],
+                'ends_at' => $data['ends_at'],
+                'meeting_url' => $data['meeting_url'] ?? null,
+            ])->save();
+
+            return $record;
+        });
     }
 }

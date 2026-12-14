@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Domain\Admissions\Actions\StartApplication;
+use App\Domain\Finance\Actions\GenerateApplicationInvoice;
 use App\Livewire\Public\ApplicationForm;
 use App\Models\AcademicSession;
 use App\Models\AdmissionProgramme;
@@ -10,6 +11,7 @@ use App\Models\ApplicantProfile;
 use App\Models\Application;
 use App\Models\Course;
 use App\Models\CourseModule;
+use App\Models\Payment;
 use App\Models\ProgrammeCourse;
 use App\Models\ProgrammeFamily;
 use App\Models\User;
@@ -22,6 +24,170 @@ use Tests\TestCase;
 class ApplicantAdmissionsFlowTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_application_invoice_includes_gateway_and_academy_vat(): void
+    {
+        $user = User::factory()->create(['status' => 'active']);
+        [$family, $programme, $session] = $this->applicationSetup();
+        $family->update(['application_fee' => '3000.00', 'fee_currency' => 'NGN']);
+        $application = app(StartApplication::class)->execute(
+            $user,
+            $family->id,
+            $programme->id,
+            $session->id,
+        );
+
+        $invoice = app(GenerateApplicationInvoice::class)->execute($user, $application);
+
+        $this->assertSame('3000.00', $invoice->subtotal);
+        $this->assertSame('60.00', $invoice->gateway_charge);
+        $this->assertSame('4.50', $invoice->gateway_vat);
+        $this->assertSame('64.50', $invoice->transaction_charges);
+        $this->assertSame('600.00', $invoice->academy_profit);
+        $this->assertSame('45.00', $invoice->academy_vat);
+        $this->assertSame('3109.50', $invoice->total);
+        $this->assertSame('3109.50', $invoice->balance);
+        $this->assertSame('application', $invoice->invoice_type);
+        $this->assertSame($application->id, $invoice->application_id);
+    }
+
+    public function test_guardian_application_views_and_payment_history_respect_own_and_child_context(): void
+    {
+        $guardian = User::factory()->create(['status' => 'active']);
+        [$family, $programme, $session] = $this->applicationSetup();
+        $ownProfile = ApplicantProfile::query()->create([
+            'user_id' => $guardian->id,
+            'is_managed' => false,
+            'first_name' => 'Guardian',
+            'last_name' => 'User',
+            'email' => $guardian->email,
+            'phone' => '08000000000',
+        ]);
+        $child = ApplicantProfile::query()->create([
+            'guardian_user_id' => $guardian->id,
+            'is_managed' => true,
+            'first_name' => 'Child',
+            'last_name' => 'One',
+            'email' => 'managed+one@example.test',
+            'phone' => '08000000001',
+        ]);
+
+        $ownApplication = app(StartApplication::class)->execute(
+            $guardian,
+            $family->id,
+            $programme->id,
+            $session->id,
+        );
+        $ownApplication->update(['applicant_profile_id' => $ownProfile->id]);
+        Payment::query()->create([
+            'provider' => 'flutterwave',
+            'provider_reference' => 'KBA-OWN-PAYMENT',
+            'idempotency_key' => 'own-payment',
+            'currency' => 'NGN',
+            'amount' => '6500.00',
+            'status' => 'successful',
+            'application_id' => $ownApplication->id,
+        ]);
+
+        $childApplication = app(StartApplication::class)->execute(
+            $guardian,
+            $family->id,
+            $programme->id,
+            $session->id,
+            $child->id,
+        );
+        Payment::query()->create([
+            'provider' => 'flutterwave',
+            'provider_reference' => 'KBA-CHILD-PAYMENT',
+            'idempotency_key' => 'child-payment',
+            'currency' => 'NGN',
+            'amount' => '6500.00',
+            'status' => 'successful',
+            'application_id' => $childApplication->id,
+        ]);
+
+        $this->actingAs($guardian)
+            ->get(route('admissions.applications'))
+            ->assertOk()
+            ->assertSee($ownApplication->reference)
+            ->assertDontSee($childApplication->reference);
+
+        $this->actingAs($guardian)
+            ->get(route('admissions.payments'))
+            ->assertOk()
+            ->assertSee('KBA-OWN-PAYMENT')
+            ->assertDontSee('KBA-CHILD-PAYMENT');
+
+        session(['managed_applicant_profile_id' => $child->id]);
+
+        $this->actingAs($guardian)
+            ->get(route('admissions.applications'))
+            ->assertOk()
+            ->assertSee($childApplication->reference)
+            ->assertDontSee($ownApplication->reference);
+
+        $this->actingAs($guardian)
+            ->get(route('admissions.payments'))
+            ->assertOk()
+            ->assertSee('KBA-CHILD-PAYMENT')
+            ->assertDontSee('KBA-OWN-PAYMENT');
+    }
+
+    public function test_candidate_invoice_pages_are_scoped_to_the_active_applicant(): void
+    {
+        $guardian = User::factory()->create(['status' => 'active']);
+        [$family, $programme, $session] = $this->applicationSetup();
+        $ownProfile = ApplicantProfile::query()->create([
+            'user_id' => $guardian->id,
+            'is_managed' => false,
+            'first_name' => 'Guardian',
+            'last_name' => 'User',
+            'email' => $guardian->email,
+            'phone' => '08000000000',
+        ]);
+        $child = ApplicantProfile::query()->create([
+            'guardian_user_id' => $guardian->id,
+            'is_managed' => true,
+            'first_name' => 'Child',
+            'last_name' => 'One',
+            'email' => 'managed+invoice@example.test',
+            'phone' => '08000000001',
+        ]);
+        $ownApplication = app(StartApplication::class)->execute(
+            $guardian,
+            $family->id,
+            $programme->id,
+            $session->id,
+        );
+        $ownApplication->update(['applicant_profile_id' => $ownProfile->id]);
+        $ownInvoice = app(GenerateApplicationInvoice::class)->execute($guardian, $ownApplication);
+
+        $childApplication = app(StartApplication::class)->execute(
+            $guardian,
+            $family->id,
+            $programme->id,
+            $session->id,
+            $child->id,
+        );
+        $childInvoice = app(GenerateApplicationInvoice::class)->execute($guardian, $childApplication);
+
+        session(['managed_applicant_profile_id' => $child->id]);
+
+        $this->actingAs($guardian)
+            ->get(route('admissions.invoices'))
+            ->assertOk()
+            ->assertSee($childInvoice->invoice_number)
+            ->assertDontSee($ownInvoice->invoice_number);
+        $this->get(route('admissions.invoices.show', $childInvoice))->assertOk();
+        $this->get(route('admissions.invoices.download', $childInvoice))->assertOk();
+        $this->get(route('admissions.invoices.show', $ownInvoice))->assertNotFound();
+        $this->get(route('admissions.invoices.download', $ownInvoice))->assertNotFound();
+        $this->post(route('admissions.invoices.payment', $ownInvoice))->assertNotFound();
+
+        session()->forget('managed_applicant_profile_id');
+
+        $this->get(route('admissions.invoices.show', $childInvoice))->assertNotFound();
+    }
 
     public function test_guardian_can_create_the_same_programme_application_for_two_managed_children(): void
     {
@@ -90,7 +256,7 @@ class ApplicantAdmissionsFlowTest extends TestCase
         Livewire::actingAs($guardian)
             ->test('guardian.children-manager')
             ->call('switchChild', $child->id)
-            ->assertRedirect(route('admissions.apply'));
+            ->assertRedirect(route('admissions.applications'));
 
         Livewire::actingAs($guardian)
             ->test(ApplicationForm::class)

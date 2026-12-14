@@ -648,3 +648,136 @@
 - Decision records added: Use the supplied logo as the official academy brand mark across public layouts and certificates.
 - Next stage: Continue with the next requested product work.
 - Completion status: Complete.
+
+## 2026-12-14 — Candidate invoices and academic catalogue pages
+
+- Scope completed: Added candidate invoice history, invoice details and PDF downloads for application and tuition invoices; strengthened application invoice amount preservation after verified payment; added admin-configurable payment charge rates; completed separate CRUD pages for programme families, programmes, courses, modules, batches, course schedules and assessments.
+- Scope not changed: No live Flutterwave transaction was initiated; payment behavior was verified with the existing test fakes.
+- Key files created/changed: `app/Domain/Finance/Actions/InvoiceCalculator.php`, `app/Models/Invoice.php`, `app/Livewire/Admin/AcademicCatalog.php`, `app/Livewire/Admin/AdmissionsConfiguration.php`, `routes/web.php`, `resources/views/public/invoices.blade.php`, `resources/views/public/invoice.blade.php`, `resources/views/livewire/admin/academic-catalog.blade.php`, `tests/Feature/AcademicCatalogTest.php`, `tests/Feature/FinanceTest.php`, `docs/FINANCE.md`, `docs/PERMISSIONS.md`, `docs/DECISIONS.md`.
+- Database migrations/schema changes: Added invoice charge snapshots and application invoice links, plus persisted payment setting rates.
+- Routes/permissions/events/jobs added: Added candidate invoice history/detail/download routes and separate academic catalogue routes; academic catalogue access uses `academics.structure.manage`, while programme-family administration uses `admissions.configure`.
+- Tests added: Academic catalogue route/CRUD coverage and candidate access to legacy tuition invoice history, details and PDF.
+- Commands executed: `vendor\bin\pint --dirty --format agent`; focused `php artisan test --compact` for catalogue, academic structure, configuration, dashboard, admissions, payment and finance features; `npm.cmd run build`; `git diff --check`.
+- Test/build/static-analysis results: Focused PHP suite passed, 69 tests and 355 assertions; Pint completed; Vite production build completed with the existing optional `fontaine` warning.
+- Manual verification performed: None.
+- Security/privacy considerations: Candidate invoice actions are scoped to the authenticated account and selected managed-child context; catalog mutations require the relevant permission and prevent deletion of referenced records.
+- Documentation updated: Finance calculation and invoice workflows, permissions, academic-catalogue decision and implementation log.
+- Known defects and limitations: No live provider checkout was exercised. The frontend build reports that optional `fontaine` font-fallback optimization is unavailable.
+- Risks and dependencies: Invoice checkout depends on configured payment-provider credentials and verified provider callbacks.
+- Decision records added: Keep academic setup split into dedicated pages, with forms hidden until requested and referenced records protected from deletion.
+- Next stage: Continue with the next requested product work.
+- Completion status: Complete.
+
+## 2026-12-14 — Fix shared Flux interactions and academic navigation
+
+- Scope completed: Added Flux appearance and JavaScript assets to the shared public layout, imported Flux component styles, and separated academic catalogue links into a permission-gated Academic Structure dropdown.
+- Scope not changed: Catalogue CRUD behavior and authorization rules were not broadened.
+- Key files created/changed: `resources/views/components/layouts/public.blade.php`, `resources/css/app.css`, `tests/Feature/AcademicCatalogTest.php`, `docs/DECISIONS.md`.
+- Database migrations/schema changes: None.
+- Routes/permissions/events/jobs added: None; the dropdown reuses `academics.structure.manage`.
+- Tests added: Asserted academic navigation and Flux script asset rendering on an authenticated catalogue page.
+- Commands executed: `vendor\bin\pint --dirty --format agent`; `php artisan test --compact tests\Feature\AcademicCatalogTest.php tests\Feature\AcademyConfigurationTest.php`; `npm.cmd run build`.
+- Test/build/static-analysis results: Focused PHP suite passed, 14 tests and 73 assertions; Vite production build passed with the existing optional `fontaine` warning.
+- Manual verification performed: Browser logs contained repeated `fluxModal is not defined` errors; the focused feature test verified the layout now emits the Flux JavaScript asset. The integrated browser had no authenticated admin session for post-fix interaction testing.
+- Security/privacy considerations: Academic catalogue links remain visible only to staff with the existing academic-structure permission; route authorization is unchanged.
+- Documentation updated: Added the shared Flux asset and navigation decision and recorded this fix.
+- Known defects and limitations: No authenticated browser session was available for a post-fix click-through; feature tests and asset build passed.
+- Risks and dependencies: Flux components require the shared Flux JS and CSS assets included in this change.
+- Decision records added: Load Flux assets centrally and keep academic navigation in a separate permission-gated dropdown.
+- Next stage: Continue with the next requested product work.
+- Completion status: Complete.
+
+## 2026-12-14 — Improve academic table readability
+
+- Scope completed: Added responsive inner padding to programme-family and academic catalogue table cards; increased cell text size/contrast and used subpixel text smoothing for clearer text.
+- Scope not changed: Table data, paging, actions, and permissions were not changed.
+- Key files created/changed: `resources/views/livewire/admin/academic-catalog.blade.php`, `resources/views/livewire/admin/admissions-configuration.blade.php`, `docs/DECISIONS.md`.
+- Database migrations/schema changes: None.
+- Routes/permissions/events/jobs added: None.
+- Tests added: None; this was a presentation-only change.
+- Commands executed: `npm.cmd run build`; `php artisan test --compact tests\Feature\AcademicCatalogTest.php`.
+- Test/build/static-analysis results: Academic catalogue tests passed, 4 tests and 52 assertions; Vite production build passed with the existing optional `fontaine` warning.
+- Manual verification performed: No signed-in browser view was available; verified the responsive Tailwind classes compile in the production build.
+- Security/privacy considerations: None.
+- Documentation updated: Added the table readability decision and this implementation record.
+- Known defects and limitations: No authenticated browser click-through was available.
+- Risks and dependencies: None introduced.
+- Decision records added: Use padded table cards and higher-contrast typography for catalogue screens.
+- Next stage: Continue with the next requested product work.
+- Completion status: Complete.
+
+## 2026-12-14 — Replace academic setup and workspace
+
+- Scope completed: Added dedicated programme-course mapping and course-offering management pages with create, edit, list, and delete workflows; protected mappings used by applications and offerings referenced by academic records; removed the former setup/workspace routes, navigation entries, and workspace component.
+- Scope not changed: Existing catalogue sections, programme-family configuration, academic permissions, and database schema were retained.
+- Key files created/changed: `app/Livewire/Admin/AcademicCatalog.php`, `app/Domain/Academics/Actions/CreateCourseOffering.php`, `app/Models/ProgrammeCourse.php`, `app/Models/CourseOffering.php`, `resources/views/livewire/admin/academic-catalog.blade.php`, `routes/web.php`, `resources/views/components/layouts/public.blade.php`, `tests/Feature/AcademicCatalogTest.php`.
+- Database migrations/schema changes: None.
+- Routes/permissions/events/jobs added: Added the `programme-courses` and `offerings` sections under the existing `academics.structure.manage` permission; removed legacy academic setup and workspace routes.
+- Tests added: Mapping and offering create/edit/delete behavior, authorization, and protection for application- and academic-record dependencies.
+- Commands executed: `vendor\bin\pint --dirty --format agent`; focused `php artisan test --compact tests\Feature\AcademicCatalogTest.php tests\Feature\AcademicStructureTest.php tests\Feature\AdminDashboardTest.php`; full `php artisan test --compact`; `composer validate --strict`; `npm.cmd run build`; `git diff --check`.
+- Test/build/static-analysis results: Focused academic tests passed, 24 tests and 159 assertions. Composer validation, Pint, diff checks, and Vite production build passed. The full suite reported 159 passing tests and one unrelated existing failure in `LearningTest::test_student_navigation_exposes_student_pages_without_admin_links`, which expects a “Certificates” link.
+- Manual verification performed: No signed-in browser click-through was available; Livewire rendering, CRUD, authorization and dependency guards were verified by feature tests.
+- Security/privacy considerations: All pages and mutations continue to require `academics.structure.manage`; dependency checks prevent breaking submitted application choices and academic records.
+- Documentation updated: Updated academic management decision and implementation log.
+- Known defects and limitations: The full suite retains the unrelated student-navigation assertion failure described above. Vite reports the existing optional `fontaine` package warning for font fallback optimization.
+- Risks and dependencies: Offering identity cannot be changed after related academic records exist; administrators can still edit delivery mode, instructor, and dates.
+- Decision records added: Use separate mapping and offering administration pages and retire the legacy setup/workspace screens.
+- Next stage: None.
+- Completion status: Complete.
+
+## 2026-12-14 — Reorganize academic navigation
+
+- Scope completed: Moved the Programme families link from Configuration into the Academic Structure dropdown and renamed the Programme-course mappings entry to Programme courses.
+- Scope not changed: Routes, page titles, and permission requirements were not changed.
+- Key files created/changed: `resources/views/components/layouts/public.blade.php`, `tests/Feature/AcademicCatalogTest.php`, `docs/DECISIONS.md`.
+- Database migrations/schema changes: None.
+- Routes/permissions/events/jobs added: None; the dropdown appears for either relevant permission, and each link remains independently permission-gated.
+- Tests added: Verified the updated labels and that an admissions configurator sees only the programme-family link within Academic Structure.
+- Commands executed: `vendor\bin\pint --dirty --format agent`; focused `php artisan test --compact tests\Feature\AcademicCatalogTest.php tests\Feature\AdminDashboardTest.php`; `git diff --check`.
+- Test/build/static-analysis results: Focused navigation tests passed, 14 tests and 135 assertions; Pint and diff checks passed.
+- Manual verification performed: No signed-in browser click-through was available.
+- Security/privacy considerations: The move does not grant academic catalogue access to admissions configurators.
+- Documentation updated: Updated the navigation permission decision and implementation log.
+- Known defects and limitations: None introduced.
+- Risks and dependencies: None introduced.
+- Decision records added: Keep the admissions and academic-structure links grouped in Academic Structure while enforcing distinct permissions.
+- Next stage: None.
+- Completion status: Complete.
+
+## 2026-12-14 — Add distinct academic menu icons
+
+- Scope completed: Replaced the repeated generic icon in Academic Structure with subject-specific decorative icons for programme families, programmes, courses, modules, batches, programme courses, offerings, schedules, and assessments.
+- Scope not changed: Routes, labels, permissions, and menu behavior were not changed.
+- Key files created/changed: `resources/views/components/layouts/public.blade.php`.
+- Database migrations/schema changes: None.
+- Routes/permissions/events/jobs added: None.
+- Tests added: None; the existing navigation feature tests render the updated menu.
+- Commands executed: Focused `php artisan test --compact tests\Feature\AcademicCatalogTest.php tests\Feature\AdminDashboardTest.php`; `git diff --check`.
+- Test/build/static-analysis results: Focused navigation tests passed, 14 tests and 135 assertions; diff check passed.
+- Manual verification performed: No signed-in browser click-through was available.
+- Security/privacy considerations: Icons are decorative and retain `aria-hidden="true"`; visible text labels remain unchanged.
+- Documentation updated: Added this implementation record.
+- Known defects and limitations: None introduced.
+- Risks and dependencies: None introduced.
+- Decision records added: None.
+- Next stage: None.
+- Completion status: Complete.
+
+## 2026-12-14 — Simplify candidate invoice charge display
+
+- Scope completed: Removed separate gateway charge and gateway VAT rows from invoice details and PDF, retained their combined transaction-charge amount, and renamed the academy VAT display to `VAT (7.5%)`.
+- Scope not changed: Invoice calculations, configured charge rates, stored snapshots, and payable totals remain unchanged.
+- Key files created/changed: `resources/views/public/invoice.blade.php`, `resources/views/public/invoices.blade.php`, `resources/views/finance/invoice.blade.php`, `tests/Feature/FinanceTest.php`, `docs/FINANCE.md`.
+- Database migrations/schema changes: None.
+- Routes/permissions/events/jobs added: None.
+- Tests added: Invoice history/detail and PDF template checks for the updated labels and omitted gateway breakdown.
+- Commands executed: `vendor\bin\pint --dirty --format agent`; focused `php artisan test --compact tests\Feature\FinanceTest.php`; `php artisan test --compact tests\Feature\ApplicationPaymentTest.php`; `git diff --check`.
+- Test/build/static-analysis results: Finance tests passed, 19 tests and 85 assertions; application-payment tests passed, 7 tests and 44 assertions; Pint and diff checks passed.
+- Manual verification performed: No signed-in browser or PDF-reader click-through was available.
+- Security/privacy considerations: No access or payment-verification behavior changed.
+- Documentation updated: Clarified the invoice presentation in finance documentation and recorded this change.
+- Known defects and limitations: None introduced.
+- Risks and dependencies: Gateway fee components remain included in the aggregate transaction charges and total.
+- Decision records added: None.
+- Next stage: None.
+- Completion status: Complete.

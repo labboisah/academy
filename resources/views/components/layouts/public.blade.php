@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <link rel="icon" type="image/jpeg" href="{{ asset('images/kernelbridge-academy-logo.jpg') }}">
     <title>{{ $title ?? config('app.name') }}</title>
+    @fluxAppearance
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 <body class="min-h-screen bg-brand-paper text-brand-ink antialiased">
@@ -72,7 +73,7 @@
                         </details>
                     @endif
 
-                    @if ($isAdminStaff && ($user->hasPermissionTo('admissions.configure') || $user->hasPermissionTo('academics.configuration.manage') || $user->hasPermissionTo('academics.structure.manage')))
+                    @if ($isAdminStaff && ($user->hasPermissionTo('admissions.configure') || $user->hasPermissionTo('academics.configuration.manage')))
                         <details class="group rounded-xl">
                             <summary class="flex cursor-pointer list-none items-center gap-3 rounded-xl px-3 py-2.5 transition hover:bg-brand-paper hover:text-brand-navy focus-visible:outline-2 focus-visible:outline-brand-navy">
                                 <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="size-5 shrink-0" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8Z"></path><path d="m19.4 15 .1.1 1.4 1.1-1.4 2.4-1.7-.7a8 8 0 0 1-1.8 1l-.3 1.8h-2.8l-.3-1.8a8 8 0 0 1-1.8-1l-1.7.7-1.4-2.4 1.4-1.1a7 7 0 0 1 0-2l-1.4-1.1 1.4-2.4 1.7.7a8 8 0 0 1 1.8-1l.3-1.8h2.8l.3 1.8a8 8 0 0 1 1.8 1l1.7-.7 1.4 2.4-1.4 1.1a7 7 0 0 1 0 2Z" transform="translate(-1 -2)"></path></svg>
@@ -86,17 +87,65 @@
                                         Academy settings
                                     </a>
                                 @endcan
+                            </div>
+                        </details>
+                    @endif
+
+                    @if ($isAdminStaff && ($user->hasPermissionTo('academics.structure.manage') || $user->hasPermissionTo('admissions.configure')))
+                        <details class="group rounded-xl">
+                            <summary class="flex cursor-pointer list-none items-center gap-3 rounded-xl px-3 py-2.5 transition hover:bg-brand-paper hover:text-brand-navy focus-visible:outline-2 focus-visible:outline-brand-navy">
+                                <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="size-5 shrink-0" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v14H4zM8 9h8M8 13h5"></path><path d="M7 2v3m10-3v3"></path></svg>
+                                <span class="flex-1">Academic structure</span>
+                                <svg aria-hidden="true" viewBox="0 0 20 20" fill="currentColor" class="size-4 transition-transform group-open:rotate-180"><path fill-rule="evenodd" d="M5.22 7.47a.75.75 0 0 1 1.06 0L10 11.19l3.72-3.72a.75.75 0 1 1 1.06 1.06l-4.25 4.25a.75.75 0 0 1-1.06 0L5.22 8.53a.75.75 0 0 1 0-1.06Z" clip-rule="evenodd"></path></svg>
+                            </summary>
+                            <div class="grid gap-1 py-1 pl-5">
                                 @can('admissions.configure')
-                                    <a href="{{ route('admin.admissions.setup') }}" class="flex items-center gap-3 rounded-lg px-3 py-2 transition hover:bg-brand-paper hover:text-brand-navy">
-                                        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="size-4 shrink-0" stroke="currentColor" stroke-width="1.75"><path d="M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h7"></path></svg>
-                                        Admissions setup
+                                    <a href="{{ route('admin.academics.programme-families') }}" class="flex items-center gap-3 rounded-lg px-3 py-2 transition hover:bg-brand-paper hover:text-brand-navy">
+                                        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="size-4 shrink-0" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="3"></circle><circle cx="17" cy="10" r="2.5"></circle><path d="M2.5 20a5.5 5.5 0 0 1 11 0m.5-4a4.5 4.5 0 0 1 7.5 3.3"></path></svg>
+                                        Programme families
                                     </a>
                                 @endcan
                                 @can('academics.structure.manage')
-                                    <a href="{{ route('admin.academics') }}" class="flex items-center gap-3 rounded-lg px-3 py-2 transition hover:bg-brand-paper hover:text-brand-navy">
-                                        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="size-4 shrink-0" stroke="currentColor" stroke-width="1.75"><path d="M4 5h16v14H4zM8 9h8M8 13h5"></path></svg>
-                                        Academic structure
-                                    </a>
+                                    @foreach ([
+                                        'programmes' => 'Programmes',
+                                        'courses' => 'Courses',
+                                        'modules' => 'Modules',
+                                        'batches' => 'Batches',
+                                        'programme-courses' => 'Programme courses',
+                                        'offerings' => 'Course offerings',
+                                        'schedules' => 'Course schedules',
+                                        'assessments' => 'Assessments',
+                                    ] as $catalogSection => $label)
+                                        <a href="{{ route('admin.academics.catalog', ['section' => $catalogSection]) }}" class="flex items-center gap-3 rounded-lg px-3 py-2 transition hover:bg-brand-paper hover:text-brand-navy">
+                                            @switch($catalogSection)
+                                                @case('programmes')
+                                                    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="size-4 shrink-0" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m2 9 10-5 10 5-10 5L2 9Z"></path><path d="M6 11v5c3.5 2.5 8.5 2.5 12 0v-5m4-2v6"></path></svg>
+                                                    @break
+                                                @case('courses')
+                                                    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="size-4 shrink-0" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 7v14m0-14C9 5 5.5 5 3 6v13c2.5-1 6-1 9 1m0-13c3-2 6.5-2 9-1v13c-2.5-1-6-1-9 1"></path></svg>
+                                                    @break
+                                                @case('modules')
+                                                    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="size-4 shrink-0" stroke="currentColor" stroke-width="1.75"><rect x="3.5" y="3.5" width="7" height="7" rx="1"></rect><rect x="13.5" y="3.5" width="7" height="7" rx="1"></rect><rect x="3.5" y="13.5" width="7" height="7" rx="1"></rect><rect x="13.5" y="13.5" width="7" height="7" rx="1"></rect></svg>
+                                                    @break
+                                                @case('batches')
+                                                    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="size-4 shrink-0" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3"></circle><path d="M3 20a6 6 0 0 1 12 0m2-9a3 3 0 1 0-1-5.8M18 14a5 5 0 0 1 3 4.6"></path></svg>
+                                                    @break
+                                                @case('programme-courses')
+                                                    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="size-4 shrink-0" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="12" r="2.5"></circle><circle cx="18" cy="6" r="2.5"></circle><circle cx="18" cy="18" r="2.5"></circle><path d="m8.3 10.9 7.4-3.8m-7.4 6 7.4 3.8"></path></svg>
+                                                    @break
+                                                @case('offerings')
+                                                    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="size-4 shrink-0" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h6l2 2h8v12H4z"></path><path d="M12 10v6m-3-3h6"></path></svg>
+                                                    @break
+                                                @case('schedules')
+                                                    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="size-4 shrink-0" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"></rect><path d="M16 3v4M8 3v4M3 10h18"></path></svg>
+                                                    @break
+                                                @case('assessments')
+                                                    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="size-4 shrink-0" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5H5v16h14V5h-4"></path><path d="M9 3h6v4H9zM8 14l2.5 2.5L16 11"></path></svg>
+                                                    @break
+                                            @endswitch
+                                            {{ $label }}
+                                        </a>
+                                    @endforeach
                                 @endcan
                             </div>
                         </details>
@@ -160,6 +209,14 @@
                         <a href="{{ route('admissions.applications') }}" class="flex items-center gap-3 rounded-xl px-3 py-2.5 transition hover:bg-brand-paper hover:text-brand-navy focus-visible:outline-2 focus-visible:outline-brand-navy">
                             <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="size-5 shrink-0" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h7"></path></svg>
                             <span>My applications</span>
+                        </a>
+                        <a href="{{ route('admissions.invoices') }}" class="flex items-center gap-3 rounded-xl px-3 py-2.5 transition hover:bg-brand-paper hover:text-brand-navy focus-visible:outline-2 focus-visible:outline-brand-navy">
+                            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="size-5 shrink-0" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h5"></path></svg>
+                            <span>My invoices</span>
+                        </a>
+                        <a href="{{ route('admissions.payments') }}" class="flex items-center gap-3 rounded-xl px-3 py-2.5 transition hover:bg-brand-paper hover:text-brand-navy focus-visible:outline-2 focus-visible:outline-brand-navy">
+                            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="size-5 shrink-0" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"></rect><path d="M3 10h18M7 15h3"></path></svg>
+                            <span>Payment history</span>
                         </a>
                         <a href="{{ route('guardian.children') }}" class="flex items-center gap-3 rounded-xl px-3 py-2.5 transition hover:bg-brand-paper hover:text-brand-navy focus-visible:outline-2 focus-visible:outline-brand-navy">
                             <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="size-5 shrink-0" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
@@ -302,5 +359,6 @@
             </div>
         </footer>
     @endif
+    @fluxScripts
 </body>
 </html>

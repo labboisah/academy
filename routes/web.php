@@ -4,6 +4,8 @@ use App\Domain\Admissions\Actions\RenderAcknowledgement;
 use App\Domain\Assessments\Actions\AlignexHandshake;
 use App\Domain\Finance\Actions\ReconcileApplicationPayment;
 use App\Domain\Finance\Actions\ReconcilePayment;
+use App\Domain\Finance\Actions\RenderInvoicePdf;
+use App\Domain\Finance\Actions\StartApplicationPayment;
 use App\Domain\Finance\Actions\StartInvoicePayment;
 use App\Domain\Finance\Providers\FlutterwaveProvider;
 use App\Domain\Finance\Providers\PaystackProvider;
@@ -19,6 +21,7 @@ use App\Models\Invoice;
 use App\Models\LearningResource;
 use App\Models\Payment;
 use App\Models\StudentCourseEnrolment;
+use Brick\Math\BigDecimal;
 use Illuminate\Foundation\Auth\EmailVerificationRequest;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -179,6 +182,103 @@ Route::view('/admissions/apply', 'public.application-start')
     ->middleware(['auth', 'active'])
     ->name('admissions.apply');
 
+Route::get('/admissions/invoices', function () {
+    $managedProfileId = session('managed_applicant_profile_id');
+    $managedProfileId = is_numeric($managedProfileId) ? (int) $managedProfileId : null;
+    $invoices = Invoice::query()
+        ->with([
+            'application.programme',
+            'application.family',
+            'application.session',
+            'applicant',
+            'studentEnrolment.programme',
+            'studentEnrolment.session',
+            'studentEnrolment.student.user',
+        ])
+        ->forCandidate(auth()->user(), $managedProfileId)
+        ->latest('id')
+        ->paginate(15);
+
+    return view('public.invoices', ['invoices' => $invoices]);
+})->middleware(['auth', 'active'])->name('admissions.invoices');
+
+Route::get('/admissions/invoices/{invoice}', function (Invoice $invoice) {
+    $managedProfileId = session('managed_applicant_profile_id');
+    $managedProfileId = is_numeric($managedProfileId) ? (int) $managedProfileId : null;
+    abort_unless(
+        Invoice::query()
+            ->forCandidate(auth()->user(), $managedProfileId)
+            ->whereKey($invoice->id)
+            ->exists(),
+        404,
+    );
+
+    $invoice->loadMissing([
+        'items',
+        'application.family',
+        'application.programme',
+        'application.session',
+        'applicant',
+        'studentEnrolment.programme',
+        'studentEnrolment.session',
+        'studentEnrolment.student.user',
+    ]);
+
+    return view('public.invoice', ['invoice' => $invoice]);
+})->middleware(['auth', 'active'])->name('admissions.invoices.show');
+
+Route::post('/admissions/invoices/{invoice}/payment', function (
+    Invoice $invoice,
+    StartApplicationPayment $startPayment,
+) {
+    $managedProfileId = session('managed_applicant_profile_id');
+    $managedProfileId = is_numeric($managedProfileId) ? (int) $managedProfileId : null;
+    abort_unless(
+        Invoice::query()
+            ->forCandidate(auth()->user(), $managedProfileId)
+            ->whereKey($invoice->id)
+            ->exists()
+            && $invoice->application_id !== null
+            && $invoice->status !== 'paid'
+            && BigDecimal::of((string) $invoice->balance)->isPositive(),
+        404,
+    );
+
+    $checkout = $startPayment->execute(
+        auth()->user(),
+        $invoice->application,
+        [],
+        ['type' => 'v3'],
+    );
+
+    if (! is_string($checkout['checkout_url']) || $checkout['checkout_url'] === '') {
+        return back()->with('status', 'Flutterwave checkout could not be opened. Please try again.');
+    }
+
+    return redirect()->away($checkout['checkout_url']);
+})->middleware(['auth', 'active'])->name('admissions.invoices.payment');
+
+Route::get('/admissions/invoices/{invoice}/download', function (
+    Invoice $invoice,
+    RenderInvoicePdf $renderInvoicePdf,
+) {
+    $managedProfileId = session('managed_applicant_profile_id');
+    $managedProfileId = is_numeric($managedProfileId) ? (int) $managedProfileId : null;
+    abort_unless(
+        Invoice::query()
+            ->forCandidate(auth()->user(), $managedProfileId)
+            ->whereKey($invoice->id)
+            ->exists(),
+        404,
+    );
+    $pdf = $renderInvoicePdf->execute($invoice);
+
+    return response($pdf, 200, [
+        'Content-Type' => 'application/pdf',
+        'Content-Disposition' => 'attachment; filename="invoice-'.$invoice->invoice_number.'.pdf"',
+    ]);
+})->middleware(['auth', 'active'])->name('admissions.invoices.download');
+
 Route::view('/guardian/children', 'guardian.children')
     ->middleware(['auth', 'active'])
     ->name('guardian.children');
@@ -192,12 +292,43 @@ Route::get('/admissions/applications', function () {
         ->when(
             $managedProfileId,
             fn ($query) => $query->where('applicant_profile_id', $managedProfileId),
+            fn ($query) => $query->where(function ($context) {
+                $context->whereNull('applicant_profile_id')
+                    ->orWhereHas('applicant', fn ($profile) => $profile
+                        ->where('is_managed', false)
+                        ->where('user_id', auth()->id()));
+            }),
         )
         ->latest('id')
         ->paginate(15);
 
     return view('public.applications', ['applications' => $applications]);
 })->middleware(['auth', 'active'])->name('admissions.applications');
+
+Route::get('/admissions/payments', function () {
+    $managedProfileId = session('managed_applicant_profile_id');
+    $managedProfileId = is_numeric($managedProfileId) ? (int) $managedProfileId : null;
+    $payments = Payment::query()
+        ->with(['application.programme', 'application.family', 'application.applicant'])
+        ->whereNotNull('application_id')
+        ->whereHas('application', function ($application) use ($managedProfileId) {
+            $application->where('user_id', auth()->id());
+            if ($managedProfileId !== null) {
+                $application->where('applicant_profile_id', $managedProfileId);
+            } else {
+                $application->where(function ($context) {
+                    $context->whereNull('applicant_profile_id')
+                        ->orWhereHas('applicant', fn ($profile) => $profile
+                            ->where('is_managed', false)
+                            ->where('user_id', auth()->id()));
+                });
+            }
+        })
+        ->latest('id')
+        ->paginate(20);
+
+    return view('public.payment-history', ['payments' => $payments]);
+})->middleware(['auth', 'active'])->name('admissions.payments');
 
 Route::get('/admissions/applications/{application}/edit', function (Application $application) {
     $managedProfileId = session('managed_applicant_profile_id');
@@ -345,9 +476,15 @@ Route::middleware(['auth', 'active', 'role:Super Admin|Academy Admin|Admissions 
     Route::view('/admissions/setup', 'admin.admissions-configuration')
         ->middleware('permission:admissions.configure')
         ->name('admissions.setup');
-    Route::view('/academics', 'admin.academics')
+    Route::view('/academics/programme-families', 'admin.admissions-configuration')
+        ->middleware('permission:admissions.configure')
+        ->name('academics.programme-families');
+    Route::get('/academics/{section}', fn (string $section) => view('admin.academics', [
+        'section' => $section,
+    ]))
+        ->where('section', 'programmes|courses|modules|batches|programme-courses|offerings|schedules|assessments')
         ->middleware('permission:academics.structure.manage')
-        ->name('academics');
+        ->name('academics.catalog');
     Route::view('/results', 'admin.results')
         ->middleware('permission:academics.results.approve')
         ->name('results');

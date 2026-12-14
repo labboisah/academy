@@ -21,6 +21,7 @@ class CreateAssessmentComponent
         string $componentType,
         string $weight,
         string $maximumScore,
+        ?AssessmentComponent $component = null,
     ): AssessmentComponent {
         if (! $actor->hasPermissionTo('academics.structure.manage')) {
             throw new AuthorizationException;
@@ -38,11 +39,12 @@ class CreateAssessmentComponent
             'maximum_score' => ['required', 'numeric', 'gt:0', 'regex:/^\d+(?:\.\d{1,2})?$/'],
         ])->validate();
 
-        return DB::transaction(function () use ($offering, $validated) {
+        return DB::transaction(function () use ($offering, $validated, $component) {
             $offering = CourseOffering::query()->lockForUpdate()->findOrFail($offering->id);
             if (AssessmentComponent::query()
                 ->where('course_offering_id', $offering->id)
                 ->where('name', $validated['name'])
+                ->when($component, fn ($query) => $query->whereKeyNot($component->id))
                 ->exists()) {
                 throw ValidationException::withMessages([
                     'name' => 'An assessment component with this name already exists for the offering.',
@@ -52,6 +54,7 @@ class CreateAssessmentComponent
             $existingWeight = AssessmentComponent::query()
                 ->where('course_offering_id', $offering->id)
                 ->where('status', 'active')
+                ->when($component, fn ($query) => $query->whereKeyNot($component->id))
                 ->get()
                 ->reduce(
                     fn (BigDecimal $total, AssessmentComponent $component): BigDecimal => $total
@@ -66,7 +69,8 @@ class CreateAssessmentComponent
                 ]);
             }
 
-            return AssessmentComponent::query()->create([
+            $component ??= new AssessmentComponent;
+            $component->fill([
                 'course_offering_id' => $offering->id,
                 'name' => $validated['name'],
                 'component_type' => $validated['component_type'],
@@ -76,8 +80,10 @@ class CreateAssessmentComponent
                 'maximum_score' => BigDecimal::of($validated['maximum_score'])
                     ->toScale(2, RoundingMode::Unnecessary)
                     ->__toString(),
-                'status' => 'active',
-            ]);
+                'status' => $component->exists ? $component->status : 'active',
+            ])->save();
+
+            return $component;
         });
     }
 }

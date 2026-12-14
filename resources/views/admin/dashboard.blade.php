@@ -39,9 +39,9 @@
                 @endcan
 
                 @can('academics.structure.manage')
-                    <a href="{{ route('admin.academics') }}" class="group rounded-xl border border-slate-200 bg-white p-5 shadow-sm transition hover:border-brand-navy hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-navy">
+                    <a href="{{ route('admin.academics.catalog', ['section' => 'programmes']) }}" class="group rounded-xl border border-slate-200 bg-white p-5 shadow-sm transition hover:border-brand-navy hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-navy">
                         <h3 class="font-bold text-brand-navy group-hover:text-brand-red">Programmes, courses, and modules</h3>
-                        <p class="mt-2 text-sm leading-6 text-slate-600">Manage programme structure, courses, module selection, tuition, batches, and delivery schedules.</p>
+                        <p class="mt-2 text-sm leading-6 text-slate-600">Manage programmes, courses, modules, mappings, batches, offerings, and delivery schedules.</p>
                         <span class="mt-4 inline-block text-sm font-semibold text-brand-navy">Manage academic structure <span aria-hidden="true">→</span></span>
                     </a>
                 @endcan

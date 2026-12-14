@@ -4,6 +4,7 @@ namespace App\Domain\Finance\Actions;
 
 use App\Domain\Finance\Providers\FlutterwaveProvider;
 use App\Models\Application;
+use App\Models\Invoice;
 use App\Models\Payment;
 use App\Models\User;
 use Brick\Math\BigDecimal;
@@ -118,9 +119,18 @@ class StartApplicationPayment
 
         $payment = DB::transaction(function () use ($application, $method): Payment {
             $lockedApplication = Application::query()->lockForUpdate()->findOrFail($application->id);
+            $invoice = Invoice::query()
+                ->where('application_id', $lockedApplication->id)
+                ->where('invoice_type', 'application')
+                ->lockForUpdate()
+                ->latest('id')
+                ->first();
+            $payableAmount = $invoice
+                ? (string) $invoice->total
+                : (string) $lockedApplication->application_fee;
             if ($lockedApplication->status !== 'Awaiting Payment'
-                || BigDecimal::of((string) $lockedApplication->application_fee)->isZero()
-                || BigDecimal::of((string) $lockedApplication->application_fee)->isNegative()) {
+                || BigDecimal::of($payableAmount)->isZero()
+                || BigDecimal::of($payableAmount)->isNegative()) {
                 throw ValidationException::withMessages([
                     'application' => 'Application payment is not available in its current state.',
                 ]);
@@ -135,7 +145,8 @@ class StartApplicationPayment
                 ->first();
 
             if ($payment) {
-                if (($payment->provider_metadata['payment_method'] ?? null) === $method) {
+                if (($payment->provider_metadata['payment_method'] ?? null) === $method
+                    && BigDecimal::of((string) $payment->amount)->isEqualTo($payableAmount)) {
                     return $payment;
                 }
 
@@ -147,10 +158,14 @@ class StartApplicationPayment
                 'provider_reference' => 'KBA-APP-PAY-'.Str::upper((string) Str::ulid()),
                 'idempotency_key' => 'application:'.$lockedApplication->id.':'.Str::uuid(),
                 'currency' => $lockedApplication->fee_currency,
-                'amount' => $lockedApplication->application_fee,
+                'amount' => $payableAmount,
                 'status' => 'pending',
                 'application_id' => $lockedApplication->id,
-                'provider_metadata' => ['payment_method' => $method],
+                'invoice_id' => $invoice?->id,
+                'provider_metadata' => [
+                    'payment_method' => $method,
+                    'invoice_total' => $payableAmount,
+                ],
             ]);
         });
 

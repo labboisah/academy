@@ -14,6 +14,8 @@
                 @endif
             </div>
             <a href="{{ route('admissions.apply') }}" class="rounded-lg bg-brand-navy px-4 py-2 font-semibold text-white">Apply to another programme</a>
+            <a href="{{ route('admissions.payments') }}" class="rounded-lg border border-brand-navy px-4 py-2 font-semibold text-brand-navy">Payment history</a>
+            <a href="{{ route('admissions.invoices') }}" class="rounded-lg border border-slate-300 px-4 py-2 font-semibold text-slate-700">My invoices</a>
         </div>
 
         @if (session('status'))

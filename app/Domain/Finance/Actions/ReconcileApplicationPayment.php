@@ -4,6 +4,7 @@ namespace App\Domain\Finance\Actions;
 
 use App\Domain\Finance\Providers\FlutterwaveProvider;
 use App\Models\Application;
+use App\Models\Invoice;
 use App\Models\Payment;
 use Brick\Math\BigDecimal;
 use Illuminate\Support\Facades\DB;
@@ -87,6 +88,15 @@ class ReconcileApplicationPayment
                     'transaction_id' => $verified['transaction_id'] ?? null,
                 ]),
             ]);
+
+            if ($lockedPayment->invoice_id !== null) {
+                $invoice = Invoice::query()->lockForUpdate()->findOrFail($lockedPayment->invoice_id);
+                $invoice->forceFill([
+                    'paid_amount' => (string) $lockedPayment->amount,
+                    'balance' => '0.00',
+                    'status' => 'paid',
+                ])->save();
+            }
 
             if ($application->status === 'Awaiting Payment') {
                 $application->update([

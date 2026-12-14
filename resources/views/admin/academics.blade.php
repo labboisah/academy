@@ -1,3 +1,3 @@
-<x-layouts.public title="Academic structure">
-    @livewire('admin.academics-manager')
+<x-layouts.public title="{{ ucfirst(str_replace('-', ' ', $section)) }}">
+    @livewire('admin.academic-catalog', ['section' => $section])
 </x-layouts.public>
