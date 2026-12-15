@@ -838,3 +838,65 @@
 - Decision records added: Use Instructor-role accounts for facilitators.
 - Next stage: None.
 - Completion status: Complete.
+
+## 2026-12-15 — Refine Students navigation
+
+- Scope completed: Removed the Administration dashboard shortcut from its dropdown while retaining the dashboard route and global Dashboard redirect. Reordered and labeled the Students links as Results, Applications, and Admissions with distinct icons and existing permission gates.
+- Scope not changed: The Applications link opens the submitted application review list; Admissions opens programme-family and application-fee setup. Certificate management remains available in Students.
+- Key files created/changed: `resources/views/components/layouts/public.blade.php`, `tests/Feature/AdminDashboardTest.php`, `docs/DECISIONS.md`.
+- Database migrations/schema changes: None.
+- Routes/permissions/events/jobs added: None; existing route permissions are reused, and the Students dropdown also accounts for `admissions.configure`.
+- Tests added: Admin dashboard navigation assertions cover the retained Dashboard route, removed Administration shortcut, and requested Students destinations/labels.
+- Commands executed: `php artisan test --compact tests\Feature\AdminDashboardTest.php`; `vendor\bin\pint --dirty --format agent`; `git diff --check`.
+- Test/build/static-analysis results: Focused navigation tests passed, 6 tests and 62 assertions. Pint and diff checks passed; no frontend build was required for the Blade-only change.
+- Manual verification performed: No signed-in browser click-through.
+- Security/privacy considerations: No route or permission was removed; each new menu item remains guarded by its existing permission.
+- Documentation updated: Recorded the navigation mapping and retained dashboard access.
+- Known defects and limitations: The Admissions menu item opens the existing programme-family and application-fee setup screen rather than a separate admissions overview.
+- Risks and dependencies: None identified.
+- Decision records added: Retain the dashboard route and use existing review/setup screens for the requested Students labels.
+- Next stage: None.
+- Completion status: Complete.
+
+## 2026-12-15 — Separate certificate administration screens
+
+- Scope completed: Added dedicated Templates, Issue, Waiver, Revoke, and Register screens in a Certificates dropdown. Kept the existing `/admin/certificates` route as the register page and removed the certificate-management shortcut from Students.
+- Scope not changed: Existing certificate eligibility, issuance, waiver, revocation, PDF, and student-owned certificate behavior is retained. Template creation and listing remain available; template editing and deactivation were not added.
+- Key files created/changed: `app/Livewire/Admin/CertificateManager.php`, `routes/web.php`, `resources/views/admin/certificates.blade.php`, `resources/views/livewire/admin/certificate-manager.blade.php`, `resources/views/components/layouts/public.blade.php`, `resources/views/admin/dashboard.blade.php`, `tests/Feature/AdminDashboardTest.php`, `tests/Feature/CertificatesTest.php`, `docs/CERTIFICATES.md`, `docs/DECISIONS.md`.
+- Database migrations/schema changes: None.
+- Routes/permissions/events/jobs added: Added separate routes guarded by `certificates.manage` (Templates, Waiver, Revoke), `certificates.issue` (Issue), and `certificates.view` (Register); the component checks and locks the selected page as well.
+- Tests added: Verified separate screen content, menu destinations, removal of the legacy Students link, access for an issue-only user without register or management permissions, and continued student access to their own certificate register.
+- Commands executed: `php artisan test --compact tests\Feature\AdminDashboardTest.php tests\Feature\CertificatesTest.php`; `vendor\bin\pint --dirty --format agent`; `php artisan route:list --name=admin.certificates --except-vendor`; `git diff --check`.
+- Test/build/static-analysis results: Focused certificate and navigation tests passed, 16 tests and 130 assertions. All five named routes were listed. Pint and diff checks passed; no frontend asset build was needed.
+- Manual verification performed: No signed-in browser click-through.
+- Security/privacy considerations: Existing domain actions remain permission-protected; each page route is permission-gated, and the Livewire page selector is locked against client-side changes.
+- Documentation updated: Added the certificate screen and permission mapping to the certificate guide and decision log.
+- Known defects and limitations: Template screens support creating and viewing templates but do not add edit/deactivation controls.
+- Risks and dependencies: None identified.
+- Decision records added: Keep student-owned certificate access separate from staff certificate administration.
+- Next stage: None.
+- Completion status: Complete.
+
+## 2026-12-15 - Administration and finance registers
+
+- Scope completed: Moved Attendance and Learning management into Administration, removed the Staff dropdown, and added Finance Payments and Invoices registers.
+- Scope not changed: Instructor routes remain available to instructors; invoice payment states remain derived from payments rather than directly editable.
+- Key files created/changed: `resources/views/components/layouts/public.blade.php`, `routes/web.php`, `app/Livewire/Admin/PaymentManagement.php`, `app/Livewire/Admin/InvoiceManagement.php`, `app/Domain/Finance/Actions/RecordManualPayment.php`, `app/Domain/Finance/Actions/CreateServiceInvoice.php`, `app/Domain/Finance/Actions/VoidInvoice.php`, `tests/Feature/AdminFinanceManagementTest.php`, `tests/Feature/AdminDashboardTest.php`.
+- Database migrations/schema changes: Added void actor, timestamp, and reason fields to invoices.
+- Routes/permissions/events/jobs added: Added permission-gated Payment and Invoice screens and the `finance.invoices.manage` permission for Super Admin, Academy Admin, and Finance Officer.
+- Tests added: Verified all-payment visibility including pending records, separate manual payment creation and allocation, duplicate references and overpayment refusal, configured service invoice calculations, unpaid invoice voiding and audit metadata, rejection of application invoices and active checkouts during voiding, checkout refusal after voiding, route permission denial, and Administration navigation for instructors.
+- Commands/results: Focused admin finance, dashboard, finance, and application payment tests passed, 42 tests and 287 assertions. Full `php artisan test --compact` passed 180 of 181 tests; the remaining existing failure is `LearningTest::test_student_navigation_exposes_student_pages_without_admin_links`, which expects the intentionally removed Students certificate-management link. `composer validate --strict`, Pint, `npm.cmd run build`, the finance route listing, and `git diff --check` passed. Vite emitted the existing optional `fontaine` warning.
+- Security/privacy considerations: Both routes and Livewire components enforce permissions; finance actions reauthorize and validate at the domain boundary. Payment and invoice lists are paginated; selection lists are searchable and capped at 100 results.
+- Documentation updated: Finance workflows, permission mapping, and decision log.
+- Known defects and limitations: No browser click-through performed. The existing student-navigation test expectation described above remains failing.
+- Risks and dependencies: Apply the new invoice migration before deploying this version.
+- Decision records added: Use audited offline payment records, active-enrolment service invoices with current fee snapshots, payment-derived invoice states, and restricted voiding.
+- Next stage: None.
+- Completion status: Complete; the one unrelated existing test failure is documented above.
+
+## 2026-12-15 - Persist invoice permission grants
+
+- Root cause: The invoice menu and route use the new `finance.invoices.manage` permission, but the existing database had not received that permission or its role grants because the updated permission seeder had not been rerun.
+- Scope completed: Added an upgrade migration that creates the permission, grants it to Super Admin, Academy Admin, and Finance Officer, and clears Spatie's permission cache. Applied the pending invoice and permission migrations to the configured local database.
+- Tests and verification: Admin finance and navigation tests passed, 17 tests and 161 assertions. Full test suite: 180/181 passed with the same unrelated stale Students certificate-link expectation. The database now confirms all three role grants.
+- Risks and dependencies: Deployments must apply migrations before invoice navigation is available.

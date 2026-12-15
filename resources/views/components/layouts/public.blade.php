@@ -39,7 +39,7 @@
                         <span>Notifications</span>
                     </a>
 
-                    @if ($isAdminStaff)
+                    @if ($isAdminStaff || $user->hasAnyPermission(['attendance.mark', 'learning.manage', 'learning.reports.view']))
                         <details class="group rounded-xl">
                             <summary class="flex cursor-pointer list-none items-center gap-3 rounded-xl px-3 py-2.5 transition hover:bg-brand-paper hover:text-brand-navy focus-visible:outline-2 focus-visible:outline-brand-navy">
                                 <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="size-5 shrink-0" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4 6v5c0 5 3.5 8.5 8 10 4.5-1.5 8-5 8-10V6l-8-3Z"></path><path d="m9 12 2 2 4-4"></path></svg>
@@ -47,10 +47,6 @@
                                 <svg aria-hidden="true" viewBox="0 0 20 20" fill="currentColor" class="size-4 transition-transform group-open:rotate-180"><path fill-rule="evenodd" d="M5.22 7.47a.75.75 0 0 1 1.06 0L10 11.19l3.72-3.72a.75.75 0 1 1 1.06 1.06l-4.25 4.25a.75.75 0 0 1-1.06 0L5.22 8.53a.75.75 0 0 1 0-1.06Z" clip-rule="evenodd"></path></svg>
                             </summary>
                             <div class="grid gap-1 py-1 pl-5">
-                                <a href="{{ route('admin.dashboard') }}" class="flex items-center gap-3 rounded-lg px-3 py-2 transition hover:bg-brand-paper hover:text-brand-navy">
-                                    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="size-4 shrink-0" stroke="currentColor" stroke-width="1.75"><rect x="3" y="3" width="8" height="8" rx="1"></rect><rect x="13" y="3" width="8" height="5" rx="1"></rect><rect x="13" y="10" width="8" height="11" rx="1"></rect><rect x="3" y="13" width="8" height="8" rx="1"></rect></svg>
-                                    Administration dashboard
-                                </a>
                                 @can('academics.configuration.manage')
                                     <a href="{{ route('admin.departments') }}" class="flex items-center gap-3 rounded-lg px-3 py-2 transition hover:bg-brand-paper hover:text-brand-navy">
                                         <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="size-4 shrink-0" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18M5 21V7l7-4 7 4v14M9 21v-6h6v6M9 9h.01M15 9h.01"></path></svg>
@@ -67,7 +63,25 @@
                                         Facilitator
                                     </a>
                                 @endcan
-                                @if (! $user->hasPermissionTo('finance.reports.view'))
+                                @can('attendance.mark')
+                                    <a href="{{ route('instructor.attendance') }}" class="flex items-center gap-3 rounded-lg px-3 py-2 transition hover:bg-brand-paper hover:text-brand-navy">
+                                        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="size-4 shrink-0" stroke="currentColor" stroke-width="1.75"><rect x="3" y="5" width="18" height="16" rx="2"></rect><path d="M16 3v4M8 3v4M3 10h18m-13 4 2 2 4-4"></path></svg>
+                                        Attendance
+                                    </a>
+                                @endcan
+                                @can('learning.manage')
+                                    <a href="{{ route('instructor.learning') }}" class="flex items-center gap-3 rounded-lg px-3 py-2 transition hover:bg-brand-paper hover:text-brand-navy">
+                                        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="size-4 shrink-0" stroke="currentColor" stroke-width="1.75"><path d="M4 5h16v14H4zM8 9h8M8 13h5"></path></svg>
+                                        Learning management
+                                    </a>
+                                @endcan
+                                @if ($user->hasRole('Instructor') && $user->hasPermissionTo('learning.reports.view'))
+                                    <a href="{{ route('instructor.reports') }}" class="flex items-center gap-3 rounded-lg px-3 py-2 transition hover:bg-brand-paper hover:text-brand-navy">
+                                        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="size-4 shrink-0" stroke="currentColor" stroke-width="1.75"><path d="M4 19V5m0 14h17M8 16v-5m4 5V7m4 9v-8m4 8v-4"></path></svg>
+                                        Learning reports
+                                    </a>
+                                @endif
+                                @if ($isAdminStaff && ! $user->hasPermissionTo('finance.reports.view'))
                                     <a href="{{ route('admin.reports') }}" class="flex items-center gap-3 rounded-lg px-3 py-2 transition hover:bg-brand-paper hover:text-brand-navy">
                                         <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="size-4 shrink-0" stroke="currentColor" stroke-width="1.75"><path d="M4 19V5m0 14h17M8 16v-5m4 5V7m4 9v-8m4 8v-4"></path></svg>
                                         Reports
@@ -181,7 +195,7 @@
                         </details>
                     @endif
 
-                    @if ($user->hasRole('Student') || ($isAdminStaff && $user->hasPermissionTo('finance.reports.view')))
+                    @if ($user->hasRole('Student') || ($isAdminStaff && $user->hasAnyPermission(['finance.payments.record', 'finance.invoices.manage', 'finance.reports.view'])))
                         <details class="group rounded-xl">
                             <summary class="flex cursor-pointer list-none items-center gap-3 rounded-xl px-3 py-2.5 transition hover:bg-brand-paper hover:text-brand-navy focus-visible:outline-2 focus-visible:outline-brand-navy">
                                 <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="size-5 shrink-0" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"></rect><path d="M3 10h18M7 15h3"></path></svg>
@@ -195,40 +209,22 @@
                                         My invoices
                                     </a>
                                 @endif
+                                @can('finance.payments.record')
+                                    <a href="{{ route('admin.finance.payments') }}" class="flex items-center gap-3 rounded-lg px-3 py-2 transition hover:bg-brand-paper hover:text-brand-navy">
+                                        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="size-4 shrink-0" stroke="currentColor" stroke-width="1.75"><rect x="3" y="5" width="18" height="14" rx="2"></rect><path d="M3 10h18M7 15h3"></path></svg>
+                                        Payments
+                                    </a>
+                                @endcan
+                                @can('finance.invoices.manage')
+                                    <a href="{{ route('admin.finance.invoices') }}" class="flex items-center gap-3 rounded-lg px-3 py-2 transition hover:bg-brand-paper hover:text-brand-navy">
+                                        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="size-4 shrink-0" stroke="currentColor" stroke-width="1.75"><path d="M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h7"></path></svg>
+                                        Invoices
+                                    </a>
+                                @endcan
                                 @can('finance.reports.view')
                                     <a href="{{ route('admin.reports') }}" class="flex items-center gap-3 rounded-lg px-3 py-2 transition hover:bg-brand-paper hover:text-brand-navy">
                                         <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="size-4 shrink-0" stroke="currentColor" stroke-width="1.75"><path d="M4 19V5m0 14h17M8 16v-5m4 5V7m4 9v-8m4 8v-4"></path></svg>
                                         Finance reports
-                                    </a>
-                                @endcan
-                            </div>
-                        </details>
-                    @endif
-
-                    @if ($user->hasRole('Instructor') || ($isAdminStaff && ($user->hasPermissionTo('attendance.mark') || $user->hasPermissionTo('learning.manage'))))
-                        <details class="group rounded-xl">
-                            <summary class="flex cursor-pointer list-none items-center gap-3 rounded-xl px-3 py-2.5 transition hover:bg-brand-paper hover:text-brand-navy focus-visible:outline-2 focus-visible:outline-brand-navy">
-                                <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="size-5 shrink-0" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM20 8v6m3-3h-6"></path></svg>
-                                <span class="flex-1">Staff</span>
-                                <svg aria-hidden="true" viewBox="0 0 20 20" fill="currentColor" class="size-4 transition-transform group-open:rotate-180"><path fill-rule="evenodd" d="M5.22 7.47a.75.75 0 0 1 1.06 0L10 11.19l3.72-3.72a.75.75 0 1 1 1.06 1.06l-4.25 4.25a.75.75 0 0 1-1.06 0L5.22 8.53a.75.75 0 0 1 0-1.06Z" clip-rule="evenodd"></path></svg>
-                            </summary>
-                            <div class="grid gap-1 py-1 pl-5">
-                                @if ($user->hasRole('Instructor'))
-                                    <a href="{{ route('instructor.reports') }}" class="flex items-center gap-3 rounded-lg px-3 py-2 transition hover:bg-brand-paper hover:text-brand-navy">
-                                        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="size-4 shrink-0" stroke="currentColor" stroke-width="1.75"><path d="M4 19V5m0 14h17M8 16v-5m4 5V7m4 9v-8m4 8v-4"></path></svg>
-                                        Staff reports
-                                    </a>
-                                @endif
-                                @can('attendance.mark')
-                                    <a href="{{ route('instructor.attendance') }}" class="flex items-center gap-3 rounded-lg px-3 py-2 transition hover:bg-brand-paper hover:text-brand-navy">
-                                        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="size-4 shrink-0" stroke="currentColor" stroke-width="1.75"><rect x="3" y="5" width="18" height="16" rx="2"></rect><path d="M16 3v4M8 3v4M3 10h18m-13 4 2 2 4-4"></path></svg>
-                                        Attendance
-                                    </a>
-                                @endcan
-                                @can('learning.manage')
-                                    <a href="{{ route('instructor.learning') }}" class="flex items-center gap-3 rounded-lg px-3 py-2 transition hover:bg-brand-paper hover:text-brand-navy">
-                                        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="size-4 shrink-0" stroke="currentColor" stroke-width="1.75"><path d="M4 5h16v14H4zM8 9h8M8 13h5"></path></svg>
-                                        Learning management
                                     </a>
                                 @endcan
                             </div>
@@ -254,7 +250,7 @@
                         </a>
                     @endif
 
-                    @if ($isAdminStaff && ($user->hasPermissionTo('admissions.view') || $user->hasPermissionTo('academics.results.approve') || $user->hasPermissionTo('certificates.view')))
+                    @if ($isAdminStaff && ($user->hasPermissionTo('admissions.view') || $user->hasPermissionTo('admissions.configure') || $user->hasPermissionTo('academics.results.approve')))
                         <details class="group rounded-xl">
                             <summary class="flex cursor-pointer list-none items-center gap-3 rounded-xl px-3 py-2.5 transition hover:bg-brand-paper hover:text-brand-navy focus-visible:outline-2 focus-visible:outline-brand-navy">
                                 <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="size-5 shrink-0" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m2 9 10-5 10 5-10 5L2 9ZM6 11v5c4 3 8 3 12 0v-5M22 9v6"></path></svg>
@@ -262,22 +258,62 @@
                                 <svg aria-hidden="true" viewBox="0 0 20 20" fill="currentColor" class="size-4 transition-transform group-open:rotate-180"><path fill-rule="evenodd" d="M5.22 7.47a.75.75 0 0 1 1.06 0L10 11.19l3.72-3.72a.75.75 0 1 1 1.06 1.06l-4.25 4.25a.75.75 0 0 1-1.06 0L5.22 8.53a.75.75 0 0 1 0-1.06Z" clip-rule="evenodd"></path></svg>
                             </summary>
                             <div class="grid gap-1 py-1 pl-5">
-                                @can('admissions.view')
-                                    <a href="{{ route('admin.admissions') }}" class="flex items-center gap-3 rounded-lg px-3 py-2 transition hover:bg-brand-paper hover:text-brand-navy">
-                                        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="size-4 shrink-0" stroke="currentColor" stroke-width="1.75"><path d="M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h7"></path></svg>
-                                        Admissions review
-                                    </a>
-                                @endcan
                                 @can('academics.results.approve')
                                     <a href="{{ route('admin.results') }}" class="flex items-center gap-3 rounded-lg px-3 py-2 transition hover:bg-brand-paper hover:text-brand-navy">
                                         <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="size-4 shrink-0" stroke="currentColor" stroke-width="1.75"><path d="M4 19V5m0 14h17M8 16v-5m4 5V7m4 9v-8m4 8v-4"></path></svg>
-                                        Result approvals
+                                        Results
+                                    </a>
+                                @endcan
+                                @can('admissions.view')
+                                    <a href="{{ route('admin.admissions') }}" class="flex items-center gap-3 rounded-lg px-3 py-2 transition hover:bg-brand-paper hover:text-brand-navy">
+                                        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="size-4 shrink-0" stroke="currentColor" stroke-width="1.75"><path d="M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h7"></path></svg>
+                                        Applications
+                                    </a>
+                                @endcan
+                                @can('admissions.configure')
+                                    <a href="{{ route('admin.admissions.setup') }}" class="flex items-center gap-3 rounded-lg px-3 py-2 transition hover:bg-brand-paper hover:text-brand-navy">
+                                        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="size-4 shrink-0" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18M5 21V7l7-4 7 4v14M9 21v-6h6v6M9 9h.01M15 9h.01"></path></svg>
+                                        Admissions
+                                    </a>
+                                @endcan
+                            </div>
+                        </details>
+                    @endif
+
+                    @if ($isAdminStaff && ($user->hasPermissionTo('certificates.manage') || $user->hasPermissionTo('certificates.issue') || $user->hasPermissionTo('certificates.view')))
+                        <details class="group rounded-xl">
+                            <summary class="flex cursor-pointer list-none items-center gap-3 rounded-xl px-3 py-2.5 transition hover:bg-brand-paper hover:text-brand-navy focus-visible:outline-2 focus-visible:outline-brand-navy">
+                                <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="size-5 shrink-0" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="5"></circle><path d="m8 12-1 9 5-3 5 3-1-9"></path></svg>
+                                <span class="flex-1">Certificates</span>
+                                <svg aria-hidden="true" viewBox="0 0 20 20" fill="currentColor" class="size-4 transition-transform group-open:rotate-180"><path fill-rule="evenodd" d="M5.22 7.47a.75.75 0 0 1 1.06 0L10 11.19l3.72-3.72a.75.75 0 1 1 1.06 1.06l-4.25 4.25a.75.75 0 0 1-1.06 0L5.22 8.53a.75.75 0 0 1 0-1.06Z" clip-rule="evenodd"></path></svg>
+                            </summary>
+                            <div class="grid gap-1 py-1 pl-5">
+                                @can('certificates.manage')
+                                    <a href="{{ route('admin.certificates.templates') }}" class="flex items-center gap-3 rounded-lg px-3 py-2 transition hover:bg-brand-paper hover:text-brand-navy">
+                                        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="size-4 shrink-0" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h7"></path></svg>
+                                        Templates
+                                    </a>
+                                @endcan
+                                @can('certificates.issue')
+                                    <a href="{{ route('admin.certificates.issue') }}" class="flex items-center gap-3 rounded-lg px-3 py-2 transition hover:bg-brand-paper hover:text-brand-navy">
+                                        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="size-4 shrink-0" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><path d="M12 8v8m-4-4h8"></path></svg>
+                                        Issue
+                                    </a>
+                                @endcan
+                                @can('certificates.manage')
+                                    <a href="{{ route('admin.certificates.waiver') }}" class="flex items-center gap-3 rounded-lg px-3 py-2 transition hover:bg-brand-paper hover:text-brand-navy">
+                                        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="size-4 shrink-0" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h9l4 4v14H6zM14 3v5h5M9 14l2 2 4-4"></path></svg>
+                                        Waiver
+                                    </a>
+                                    <a href="{{ route('admin.certificates.revoke') }}" class="flex items-center gap-3 rounded-lg px-3 py-2 transition hover:bg-brand-paper hover:text-brand-navy">
+                                        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="size-4 shrink-0" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><path d="m9 9 6 6m0-6-6 6"></path></svg>
+                                        Revoke
                                     </a>
                                 @endcan
                                 @can('certificates.view')
                                     <a href="{{ route('admin.certificates') }}" class="flex items-center gap-3 rounded-lg px-3 py-2 transition hover:bg-brand-paper hover:text-brand-navy">
-                                        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="size-4 shrink-0" stroke="currentColor" stroke-width="1.75"><circle cx="12" cy="9" r="6"></circle><path d="m8 14-1 7 5-3 5 3-1-7"></path></svg>
-                                        Certificate management
+                                        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="size-4 shrink-0" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12v18H6zM9 8h6M9 12h6M9 16h4"></path></svg>
+                                        Register
                                     </a>
                                 @endcan
                             </div>

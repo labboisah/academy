@@ -39,6 +39,12 @@ class StartInvoicePayment
             $lockedInvoice->refresh();
             $balance = BigDecimal::of((string) $lockedInvoice->balance);
 
+            if ($lockedInvoice->status === 'void') {
+                throw ValidationException::withMessages([
+                    'invoice' => 'A void invoice cannot be paid.',
+                ]);
+            }
+
             if ($balance->isZero()) {
                 throw ValidationException::withMessages([
                     'invoice' => 'This invoice has no remaining balance.',

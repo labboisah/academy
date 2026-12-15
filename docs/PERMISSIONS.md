@@ -17,7 +17,8 @@
 |---|---|
 | `students.view` / `students.manage` | Student records |
 | `admissions.view` / `admissions.approve` / `admissions.reject` | Admissions workflow |
-| `finance.payments.record` | Record payments |
+| `finance.payments.record` | View all payment records and record manual payments |
+| `finance.invoices.manage` | View all invoices, create service invoices for active enrolments, and void eligible unpaid invoices |
 | `finance.refunds.approve` | Approve refunds |
 | `academics.results.approve` | Approve academic results |
 | `certificates.issue` | Issue certificates |

@@ -35,6 +35,15 @@ revocation require `certificates.manage`. Each enrolment can have only one
 issued certificate at a time. Revocation frees the enrolment for reissue, and
 the new certificate links to the revoked certificate.
 
+## Administration screens
+
+The authenticated Certificates menu separates Templates, Issue, Waiver,
+Revoke, and Register. Templates, Waiver, and Revoke require
+`certificates.manage`; Issue requires `certificates.issue`; Register requires
+`certificates.view`. The existing `/admin/certificates` route remains available
+as the register page. This navigation change does not remove a student's
+owner-scoped certificate list or download access.
+
 The system generates a unique certificate number and a cryptographically
 random verification token. Only the SHA-256 hash of the token is stored. The
 token is embedded as a QR code pointing to the throttled public verification

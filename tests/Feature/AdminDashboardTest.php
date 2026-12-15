@@ -21,6 +21,8 @@ class AdminDashboardTest extends TestCase
             ->get(route('admin.dashboard'))
             ->assertOk()
             ->assertSeeText('Academy configuration and management')
+            ->assertSee(route('dashboard'))
+            ->assertDontSeeText('Administration dashboard')
             ->assertSee(route('admin.academy.profile'))
             ->assertSee(route('admin.academy.session'))
             ->assertSee(route('admin.academy.payment-charges'))
@@ -28,6 +30,8 @@ class AdminDashboardTest extends TestCase
             ->assertSee(route('admin.departments'))
             ->assertSee(route('admin.classrooms'))
             ->assertSee(route('admin.facilitators'))
+            ->assertSee(route('admin.results'))
+            ->assertSee(route('admin.admissions'))
             ->assertSee(route('admin.admissions.setup'))
             ->assertSee(route('admin.academics.catalog', ['section' => 'programmes']))
             ->assertSeeText('Academy overview')
@@ -35,6 +39,9 @@ class AdminDashboardTest extends TestCase
             ->assertDontSee('id="site-footer"', false)
             ->assertSeeText('Administration')
             ->assertSeeText('Configuration')
+            ->assertSeeText('Applications')
+            ->assertSeeText('Results')
+            ->assertSeeText('Admissions')
             ->assertSeeText('Academy Profile')
             ->assertSeeText('Academic Session')
             ->assertSeeText('Payment charges')
@@ -43,7 +50,12 @@ class AdminDashboardTest extends TestCase
             ->assertSeeText('Classroom')
             ->assertSeeText('Facilitator')
             ->assertSeeText('Finance')
-            ->assertSeeText('Staff')
+            ->assertSeeText('Attendance')
+            ->assertSeeText('Learning management')
+            ->assertSee(route('admin.finance.payments'))
+            ->assertSee(route('admin.finance.invoices'))
+            ->assertDontSeeText('Staff')
+            ->assertDontSeeText('Staff reports')
             ->assertSeeText('Students');
     }
 
@@ -63,6 +75,25 @@ class AdminDashboardTest extends TestCase
             ->assertSee(route('admissions.applications'))
             ->assertDontSee(route('admin.dashboard'))
             ->assertDontSee(route('instructor.learning'));
+    }
+
+    public function test_instructor_sees_attendance_and_learning_under_administration_without_admin_reports(): void
+    {
+        $this->seed(RolePermissionSeeder::class);
+        $instructor = User::factory()->create(['status' => 'active']);
+        $instructor->assignRole('Instructor');
+
+        $this->actingAs($instructor)
+            ->get(route('instructor.dashboard'))
+            ->assertOk()
+            ->assertSeeText('Administration')
+            ->assertSeeText('Attendance')
+            ->assertSeeText('Learning management')
+            ->assertSee(route('instructor.attendance'))
+            ->assertSee(route('instructor.learning'))
+            ->assertSee(route('instructor.reports'))
+            ->assertDontSee(route('admin.reports'))
+            ->assertDontSeeText('Staff');
     }
 
     public function test_guest_layout_keeps_the_public_footer(): void
@@ -112,5 +143,63 @@ class AdminDashboardTest extends TestCase
             ->assertOk()
             ->assertDontSeeText('Students')
             ->assertDontSee(route('admin.admissions'));
+    }
+
+    public function test_certificate_screens_have_separate_navigation_and_content(): void
+    {
+        $this->seed(RolePermissionSeeder::class);
+        $registrar = User::factory()->create(['status' => 'active']);
+        $registrar->assignRole('Registrar');
+
+        $this->actingAs($registrar)
+            ->get(route('admin.dashboard'))
+            ->assertOk()
+            ->assertSeeText('Certificates')
+            ->assertSeeText('Templates')
+            ->assertSeeText('Issue')
+            ->assertSeeText('Waiver')
+            ->assertSeeText('Revoke')
+            ->assertSeeText('Register')
+            ->assertSee(route('admin.certificates.templates'))
+            ->assertSee(route('admin.certificates.issue'))
+            ->assertSee(route('admin.certificates.waiver'))
+            ->assertSee(route('admin.certificates.revoke'))
+            ->assertDontSeeText('Certificate management');
+
+        $pages = [
+            ['admin.certificates.templates', 'Create a certificate template', 'Issue certificate'],
+            ['admin.certificates.issue', 'Check eligibility and issue', 'Create a certificate template'],
+            ['admin.certificates.waiver', 'Record a financial waiver', 'Revoke an issued certificate'],
+            ['admin.certificates.revoke', 'Revoke an issued certificate', 'Record a financial waiver'],
+            ['admin.certificates', 'Certificate register', 'Check eligibility and issue'],
+        ];
+
+        foreach ($pages as [$route, $visibleContent, $hiddenContent]) {
+            $this->get(route($route))
+                ->assertOk()
+                ->assertSeeText($visibleContent)
+                ->assertDontSeeText($hiddenContent);
+        }
+    }
+
+    public function test_certificate_issue_screen_is_available_without_register_or_management_permissions(): void
+    {
+        $this->seed(RolePermissionSeeder::class);
+        $financeOfficer = User::factory()->create(['status' => 'active']);
+        $financeOfficer->assignRole('Finance Officer');
+        $financeOfficer->givePermissionTo('certificates.issue');
+
+        $this->actingAs($financeOfficer)
+            ->get(route('admin.certificates.issue'))
+            ->assertOk()
+            ->assertSeeText('Issue certificate')
+            ->assertSee(route('admin.certificates.issue'))
+            ->assertDontSee(route('admin.certificates.templates'))
+            ->assertDontSee(route('admin.certificates.waiver'))
+            ->assertDontSee(route('admin.certificates.revoke'))
+            ->assertDontSee('href="'.route('admin.certificates').'"', false)
+            ->assertDontSeeText('Register');
+
+        $this->get(route('admin.certificates.templates'))->assertForbidden();
     }
 }

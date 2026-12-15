@@ -40,7 +40,7 @@
             <button type="button" onclick="window.print()" class="rounded-xl bg-brand-navy px-5 py-3 font-bold text-white">
                 Print / Save PDF
             </button>
-            @if ($invoice->status !== 'paid' && $invoice->application_id)
+            @if ($invoice->status !== 'paid' && $invoice->status !== 'void' && $invoice->application_id)
                 <form method="POST" action="{{ route('admissions.invoices.payment', $invoice) }}">
                     @csrf
                     <button type="submit" class="rounded-xl bg-brand-red px-5 py-3 font-bold text-white">
@@ -96,7 +96,7 @@
                         <p class="mt-1 text-sm text-slate-600">{{ $invoice->applicant->email }}</p>
                     @endif
                     <p class="mt-2 text-sm text-slate-600">
-                        {{ $invoice->invoice_type === 'application' ? 'Application fee' : 'Tuition fee' }}
+                        {{ match ($invoice->invoice_type) { 'application' => 'Application fee', 'service' => 'Service fee', default => 'Tuition fee' } }}
                     </p>
                 </div>
                 <div class="sm:text-right">

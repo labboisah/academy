@@ -82,7 +82,8 @@ class InvoiceCalculator
             ->plus($academyVat)
             ->toScale(2, RoundingMode::HalfUp);
 
-        $balance = $payableTotal->minus($paid);
+        $isVoided = $invoice->status === 'void';
+        $balance = $isVoided ? BigDecimal::of('0') : $payableTotal->minus($paid);
         if ($balance->isNegative()) {
             $balance = BigDecimal::of('0');
         }
@@ -105,7 +106,9 @@ class InvoiceCalculator
         ];
 
         $invoice->forceFill($values);
-        $invoice->status = $balance->isZero() ? 'paid' : ($paid->isZero() ? 'pending' : 'partial');
+        $invoice->status = $isVoided
+            ? 'void'
+            : ($balance->isZero() ? 'paid' : ($paid->isZero() ? 'pending' : 'partial'));
         $invoice->save();
 
         return $values;

@@ -16,6 +16,7 @@ class Invoice extends Model
         'gateway_charge_percentage', 'gateway_vat_percentage',
         'academy_profit_percentage', 'academy_vat_percentage',
         'discount_total', 'total', 'paid_amount', 'balance', 'status', 'due_on',
+        'voided_by', 'voided_at', 'void_reason',
     ];
 
     protected function casts(): array
@@ -36,6 +37,7 @@ class Invoice extends Model
             'paid_amount' => 'decimal:2',
             'balance' => 'decimal:2',
             'due_on' => 'date',
+            'voided_at' => 'datetime',
         ];
     }
 
@@ -67,6 +69,11 @@ class Invoice extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    public function voider(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'voided_by');
     }
 
     public function scopeForCandidate(Builder $query, User $user, ?int $managedApplicantProfileId): Builder

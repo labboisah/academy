@@ -509,6 +509,12 @@ Route::middleware(['auth', 'active', 'role:Super Admin|Academy Admin|Admissions 
     Route::view('/results', 'admin.results')
         ->middleware('permission:academics.results.approve')
         ->name('results');
+    Route::view('/finance/payments', 'admin.finance-payments')
+        ->middleware('permission:finance.payments.record')
+        ->name('finance.payments');
+    Route::view('/finance/invoices', 'admin.finance-invoices')
+        ->middleware('permission:finance.invoices.manage')
+        ->name('finance.invoices');
     Route::post('/assessments/exams/{exam}/alignex-sync', function (
         ExamDefinition $exam,
         AlignexHandshake $handshake,
@@ -517,9 +523,21 @@ Route::middleware(['auth', 'active', 'role:Super Admin|Academy Admin|Admissions 
 
         return back()->with('status', 'AlignEx exam synchronized.');
     })->middleware('permission:academics.results.approve')->name('assessments.alignex-sync');
-    Route::view('/certificates', 'admin.certificates')
+    Route::view('/certificates', 'admin.certificates', ['page' => 'register'])
         ->middleware('permission:certificates.view')
         ->name('certificates');
+    Route::view('/certificates/templates', 'admin.certificates', ['page' => 'templates'])
+        ->middleware('permission:certificates.manage')
+        ->name('certificates.templates');
+    Route::view('/certificates/issue', 'admin.certificates', ['page' => 'issue'])
+        ->middleware('permission:certificates.issue')
+        ->name('certificates.issue');
+    Route::view('/certificates/waiver', 'admin.certificates', ['page' => 'waiver'])
+        ->middleware('permission:certificates.manage')
+        ->name('certificates.waiver');
+    Route::view('/certificates/revoke', 'admin.certificates', ['page' => 'revoke'])
+        ->middleware('permission:certificates.manage')
+        ->name('certificates.revoke');
     Route::view('/communications', 'admin.communications')
         ->middleware('permission:communication.announcements.manage')
         ->name('communications');

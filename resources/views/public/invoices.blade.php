@@ -10,7 +10,7 @@
 
         <div class="mt-6 overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
             <table class="min-w-full divide-y divide-slate-200 text-left text-sm">
-                <caption class="sr-only">Application and tuition invoices</caption>
+                <caption class="sr-only">Application, tuition and service invoices</caption>
                 <thead class="bg-slate-50 text-slate-700">
                     <tr>
                         <th scope="col" class="px-4 py-3">Invoice</th>
@@ -28,7 +28,7 @@
                         <tr wire:key="invoice-list-{{ $invoice->id }}">
                             <th scope="row" class="px-4 py-3 font-medium text-brand-navy">
                                 {{ $invoice->invoice_number }}
-                                <span class="block text-xs font-normal text-slate-500">{{ $invoice->invoice_type === 'application' ? 'Application fee' : 'Tuition fee' }}</span>
+                                <span class="block text-xs font-normal text-slate-500">{{ match ($invoice->invoice_type) { 'application' => 'Application fee', 'service' => 'Service fee', default => 'Tuition fee' } }}</span>
                             </th>
                             <td class="px-4 py-3">{{ $invoice->application?->programme?->name ?? $invoice->studentEnrolment?->programme?->name ?? 'Academy programme' }}</td>
                             <td class="whitespace-nowrap px-4 py-3">{{ $invoice->currency }} {{ $invoice->subtotal }}</td>

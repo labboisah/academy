@@ -59,7 +59,7 @@
                     {{ $invoice->applicant?->last_name }}
                 </p>
                 @if ($invoice->applicant?->email)<span class="muted">{{ $invoice->applicant->email }}<br></span>@endif
-                <span class="muted">{{ $invoice->invoice_type === 'application' ? 'Application fee' : 'Tuition fee' }}</span>
+                <span class="muted">{{ match ($invoice->invoice_type) { 'application' => 'Application fee', 'service' => 'Service fee', default => 'Tuition fee' } }}</span>
             </td>
             <td class="right">
                 <span class="label">Programme and session</span>

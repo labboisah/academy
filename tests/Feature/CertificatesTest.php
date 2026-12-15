@@ -172,6 +172,17 @@ class CertificatesTest extends TestCase
             ->assertForbidden();
     }
 
+    public function test_student_certificate_register_remains_available_after_staff_navigation_changes(): void
+    {
+        $context = $this->eligibleContext();
+        $certificate = $this->certificateRecord($context, str_repeat('b', 64), 'issued');
+
+        $this->actingAs($context['studentUser'])
+            ->get(route('student.certificates'))
+            ->assertOk()
+            ->assertSeeText($certificate->certificate_number);
+    }
+
     public function test_public_verification_shows_validity_without_exposing_personal_details_after_revocation(): void
     {
         $context = $this->eligibleContext();

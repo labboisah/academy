@@ -7,12 +7,46 @@ use App\Domain\Certificates\Actions\RevokeCertificate;
 use App\Domain\Certificates\Actions\WaiveFinancialObligation;
 use App\Models\AdmissionProgramme;
 use App\Models\Certificate;
+use App\Models\CertificateFinancialWaiver;
 use App\Models\CertificateTemplate;
 use App\Models\StudentEnrolment;
+use Illuminate\Contracts\View\View;
+use Livewire\Attributes\Locked;
 use Livewire\Component;
 
 class CertificateManager extends Component
 {
+    private const PAGE_SETTINGS = [
+        'templates' => [
+            'permission' => 'certificates.manage',
+            'title' => 'Certificate templates',
+            'description' => 'Create and review certificate templates and their eligibility requirements.',
+        ],
+        'issue' => [
+            'permission' => 'certificates.issue',
+            'title' => 'Issue certificate',
+            'description' => 'Select an active enrolment and template; eligibility is checked before a certificate is issued.',
+        ],
+        'waiver' => [
+            'permission' => 'certificates.manage',
+            'title' => 'Financial waivers',
+            'description' => 'Record authorized financial waivers with a reason and review previous decisions.',
+        ],
+        'revoke' => [
+            'permission' => 'certificates.manage',
+            'title' => 'Revoke certificate',
+            'description' => 'Revoke an issued certificate with an auditable reason.',
+        ],
+        'register' => [
+            'permission' => 'certificates.view',
+            'title' => 'Certificate register',
+            'description' => 'Review issued and revoked certificates and download available PDFs.',
+        ],
+    ];
+
+    #[Locked]
+    public string $page = 'register';
+
     public string $templateName = '';
 
     public string $templateTitle = '';
@@ -45,9 +79,15 @@ class CertificateManager extends Component
 
     public string $revocationReason = '';
 
-    public function mount(): void
+    public function mount(string $page = 'register'): void
     {
-        abort_unless(auth()->user()?->hasPermissionTo('certificates.view'), 403);
+        abort_unless(array_key_exists($page, self::PAGE_SETTINGS), 404);
+        $this->page = $page;
+
+        abort_unless(
+            auth()->user()?->hasPermissionTo(self::PAGE_SETTINGS[$page]['permission']),
+            403,
+        );
     }
 
     public function createTemplate(): void
@@ -136,22 +176,59 @@ class CertificateManager extends Component
         session()->flash('status', 'Certificate revoked.');
     }
 
-    public function render()
+    public function render(): View
     {
+        $pageData = match ($this->page) {
+            'templates' => [
+                'programmes' => AdmissionProgramme::query()
+                    ->where('status', 'active')
+                    ->orderBy('name')
+                    ->get(),
+                'templates' => CertificateTemplate::query()
+                    ->with('programme')
+                    ->latest('id')
+                    ->paginate(15, pageName: 'templates-page'),
+            ],
+            'issue' => [
+                'enrolments' => StudentEnrolment::query()
+                    ->with(['student.user', 'programme', 'session'])
+                    ->where('status', 'active')
+                    ->latest('id')
+                    ->paginate(15, pageName: 'issue-enrolments-page'),
+                'templates' => CertificateTemplate::query()
+                    ->where('status', 'active')
+                    ->orderBy('name')
+                    ->get(),
+            ],
+            'waiver' => [
+                'enrolments' => StudentEnrolment::query()
+                    ->with(['student.user', 'programme', 'session'])
+                    ->where('status', 'active')
+                    ->latest('id')
+                    ->paginate(15, pageName: 'waiver-enrolments-page'),
+                'waivers' => CertificateFinancialWaiver::query()
+                    ->with(['studentEnrolment.student.user', 'studentEnrolment.programme', 'authorizer'])
+                    ->latest('id')
+                    ->paginate(15, pageName: 'waivers-page'),
+            ],
+            'revoke' => [
+                'issuedCertificates' => Certificate::query()
+                    ->with(['studentEnrolment.student.user', 'studentEnrolment.programme'])
+                    ->where('status', 'issued')
+                    ->latest('id')
+                    ->paginate(15, pageName: 'issued-certificates-page'),
+            ],
+            'register' => [
+                'certificates' => Certificate::query()
+                    ->with(['template', 'studentEnrolment.student.user', 'studentEnrolment.programme'])
+                    ->latest('id')
+                    ->paginate(15, pageName: 'certificates-page'),
+            ],
+        };
+
         return view('livewire.admin.certificate-manager', [
-            'programmes' => AdmissionProgramme::query()->where('status', 'active')->orderBy('name')->get(),
-            'templates' => CertificateTemplate::query()->where('status', 'active')->orderBy('name')->get(),
-            'enrolments' => StudentEnrolment::query()
-                ->with(['student.user', 'programme', 'session'])
-                ->where('status', 'active')
-                ->latest('id')
-                ->paginate(15),
-            'certificates' => Certificate::query()
-                ->with(['template', 'studentEnrolment.student.user', 'studentEnrolment.programme'])
-                ->latest('id')
-                ->paginate(15, pageName: 'certificates-page'),
-            'canManage' => auth()->user()?->hasPermissionTo('certificates.manage') ?? false,
-            'canIssue' => auth()->user()?->hasPermissionTo('certificates.issue') ?? false,
-        ]);
+            'pageTitle' => self::PAGE_SETTINGS[$this->page]['title'],
+            'pageDescription' => self::PAGE_SETTINGS[$this->page]['description'],
+        ] + $pageData);
     }
 }

@@ -29,8 +29,27 @@ Payment providers implement a common verification contract. Supported
 provider adapters are Paystack and Flutterwave. Sandbox credentials belong in
 environment variables.
 
+Finance administrators and officers can review the academy-wide payment
+register, including pending and failed provider transactions. Authorized
+finance staff can record an offline payment as a separate successful payment
+with its receipt reference, method, received date, notes, and recording actor
+audited. Tuition and service payments are allocated to the selected invoice;
+application payments remain associated with the application and are included
+in its payment-derived balance. A manual payment cannot exceed the recalculated
+invoice balance or reuse another manual receipt reference.
+
+Finance staff can also review the academy-wide invoice register and create a
+service invoice for an active student enrolment. Service invoices use one
+descriptive line item and snapshot the currently configured gateway charge,
+gateway VAT, academy profit percentage, and academy VAT before applying the
+standard invoice calculation. Invoice paid, partial, and pending statuses are
+derived from verified payments and allocations. Only unpaid non-application
+invoices without allocations or pending, superseded, or successful payments
+can be voided; voiding records the actor, time, and reason and sets the balance
+to zero. Voided invoices cannot be paid.
+
 Candidates can view invoices belonging to their own account or the currently
-selected managed child. Application and tuition invoices appear in the same
+selected managed child. Application, tuition, and service invoices appear in the same
 invoice history, with status, downloadable PDF, and charge breakdown.
 Invoices show gateway fees together as transaction charges and show the
 academy-tax amount under the concise label `VAT (7.5%)`; the underlying
