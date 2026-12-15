@@ -800,3 +800,41 @@
 - Decision records added: None.
 - Next stage: None.
 - Completion status: Complete.
+
+## 2026-12-15 — Split configuration screens
+
+- Scope completed: Reorganized Configuration into Academy Profile, Academic Session, Payment charges, and Grade Scale destinations with distinct icons and dedicated screens.
+- Scope not changed: Department and classroom management remain available on Academy Profile; payment charge settings remain restricted to Super Admin.
+- Key files created/changed: `app/Livewire/Admin/AcademicSessionConfiguration.php`, `app/Livewire/Admin/PaymentChargesConfiguration.php`, `app/Livewire/Admin/GradeScaleConfiguration.php`, `resources/views/components/layouts/public.blade.php`, `routes/web.php`, `tests/Feature/AcademyConfigurationTest.php`, `tests/Feature/AdminDashboardTest.php`, `docs/DECISIONS.md`.
+- Database migrations/schema changes: None.
+- Routes/permissions/events/jobs added: Added separate, permission-gated configuration routes; payment charges also require the Super Admin role.
+- Tests added: Verified individual screen access, session management, grade-scale creation, payment-setting access and saving, and dashboard navigation.
+- Commands executed: `vendor\bin\pint --dirty --format agent`; focused `php artisan test --compact tests\Feature\AcademyConfigurationTest.php tests\Feature\AdminDashboardTest.php`; `composer validate --strict`; full `php artisan test`; `npm.cmd run build`; `git diff --check`.
+- Test/build/static-analysis results: Focused settings and navigation tests passed, 18 tests and 76 assertions. Composer validation, Pint, Vite build, and diff checks passed. The full suite reported 163 of 164 tests passing; the unrelated `LearningTest::test_student_navigation_exposes_student_pages_without_admin_links` also fails when run alone because its expected Certificates link is absent. Vite emitted the existing optional `fontaine` warning.
+- Manual verification performed: No signed-in browser click-through was available.
+- Security/privacy considerations: Configuration permissions remain enforced by route middleware and Livewire actions; payment settings remain Super Admin-only.
+- Documentation updated: Recorded the configuration-navigation decision and this implementation.
+- Known defects and limitations: The isolated student-navigation test failure is outside this configuration change and remains unresolved.
+- Risks and dependencies: None identified.
+- Decision records added: Separate the four requested configuration pages while retaining department/classroom workflows on Academy Profile.
+- Next stage: None.
+- Completion status: Complete.
+
+## 2026-12-15 — Organize Administration management
+
+- Scope completed: Added Department, Classroom, and Facilitator entries to Administration with distinct icons and individual management screens; moved department/classroom maintenance off Academy Profile.
+- Scope not changed: Department/classroom archive behavior and permissions are preserved. Facilitators are existing Instructor-role users.
+- Key files created/changed: `app/Livewire/Admin/DepartmentConfiguration.php`, `app/Livewire/Admin/ClassroomConfiguration.php`, `app/Livewire/Admin/FacilitatorConfiguration.php`, `resources/views/components/layouts/public.blade.php`, `routes/web.php`, `tests/Feature/AcademyConfigurationTest.php`, `tests/Feature/FacilitatorConfigurationTest.php`, `tests/Feature/AdminDashboardTest.php`.
+- Database migrations/schema changes: None.
+- Routes/permissions/events/jobs added: Added routes gated by `academics.configuration.manage` for departments/classrooms and `users.manage` for facilitators. New facilitators are created transactionally, assigned Instructor, audited, then sent the existing verification notification.
+- Tests added: Department/classroom route access, validation and archiving; facilitator account creation, role assignment, audit entry, verification email, instructor-only listing, duplicate email rejection, and permission denial.
+- Commands executed: `vendor\bin\pint --dirty --format agent`; focused `php artisan test --compact tests\Feature\AcademyConfigurationTest.php tests\Feature\FacilitatorConfigurationTest.php tests\Feature\AdminDashboardTest.php`; full `php artisan test`; `composer validate --strict`; `npm.cmd run build`; `git diff --check`.
+- Test/build/static-analysis results: Focused administration tests passed, 23 tests and 101 assertions. Composer validation, Pint, Vite build, and diff checks passed. The full suite passed 168 of 169 tests; the remaining existing failure is `LearningTest::test_student_navigation_exposes_student_pages_without_admin_links`, which expects a Certificates link that is absent. Vite reported the existing optional `fontaine` warning.
+- Manual verification performed: No signed-in browser click-through was available.
+- Security/privacy considerations: Facilitator passwords are generated server-side and are never displayed; user management is permission-gated and inputs are validated.
+- Documentation updated: Updated the permission description, decision log, and implementation log.
+- Known defects and limitations: The unrelated student-navigation test failure described above remains.
+- Risks and dependencies: Facilitator account creation depends on configured email delivery for the verification notification.
+- Decision records added: Use Instructor-role accounts for facilitators.
+- Next stage: None.
+- Completion status: Complete.

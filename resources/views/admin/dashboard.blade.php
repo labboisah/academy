@@ -15,6 +15,36 @@
             <p class="rounded-lg border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800" role="status">{{ session('status') }}</p>
         @endif
 
+        @if (auth()->user()?->can('academics.configuration.manage') || auth()->user()?->can('users.manage'))
+            <section aria-labelledby="people-heading">
+                <div class="mb-4">
+                    <h2 id="people-heading" class="text-xl font-bold text-brand-navy">People and facilities</h2>
+                    <p class="mt-1 text-sm text-slate-600">Manage departments, teaching spaces, and facilitator accounts.</p>
+                </div>
+                <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                    @can('academics.configuration.manage')
+                        <a href="{{ route('admin.departments') }}" class="group rounded-xl border border-slate-200 bg-white p-5 shadow-sm transition hover:border-brand-navy hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-navy">
+                            <h3 class="font-bold text-brand-navy group-hover:text-brand-red">Department</h3>
+                            <p class="mt-2 text-sm leading-6 text-slate-600">Create and archive academy departments.</p>
+                            <span class="mt-4 inline-block text-sm font-semibold text-brand-navy">Manage departments <span aria-hidden="true">→</span></span>
+                        </a>
+                        <a href="{{ route('admin.classrooms') }}" class="group rounded-xl border border-slate-200 bg-white p-5 shadow-sm transition hover:border-brand-navy hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-navy">
+                            <h3 class="font-bold text-brand-navy group-hover:text-brand-red">Classroom</h3>
+                            <p class="mt-2 text-sm leading-6 text-slate-600">Manage teaching spaces and their capacity.</p>
+                            <span class="mt-4 inline-block text-sm font-semibold text-brand-navy">Manage classrooms <span aria-hidden="true">→</span></span>
+                        </a>
+                    @endcan
+                    @can('users.manage')
+                        <a href="{{ route('admin.facilitators') }}" class="group rounded-xl border border-slate-200 bg-white p-5 shadow-sm transition hover:border-brand-navy hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-navy">
+                            <h3 class="font-bold text-brand-navy group-hover:text-brand-red">Facilitator</h3>
+                            <p class="mt-2 text-sm leading-6 text-slate-600">Create and review Instructor accounts.</p>
+                            <span class="mt-4 inline-block text-sm font-semibold text-brand-navy">Manage facilitators <span aria-hidden="true">→</span></span>
+                        </a>
+                    @endcan
+                </div>
+            </section>
+        @endif
+
         <section aria-labelledby="setup-heading">
             <div class="mb-4">
                 <h2 id="setup-heading" class="text-xl font-bold text-brand-navy">Configuration and settings</h2>
@@ -23,10 +53,27 @@
 
             <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
                 @can('academics.configuration.manage')
-                    <a href="{{ route('admin.academy.configuration') }}" class="group rounded-xl border border-slate-200 bg-white p-5 shadow-sm transition hover:border-brand-navy hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-navy">
-                        <h3 class="font-bold text-brand-navy group-hover:text-brand-red">Academy profile and settings</h3>
-                        <p class="mt-2 text-sm leading-6 text-slate-600">Set the academy name, contact information, timezone, currency, sessions, departments, classrooms, and grading scales.</p>
-                        <span class="mt-4 inline-block text-sm font-semibold text-brand-navy">Manage academy settings <span aria-hidden="true">→</span></span>
+                    <a href="{{ route('admin.academy.profile') }}" class="group rounded-xl border border-slate-200 bg-white p-5 shadow-sm transition hover:border-brand-navy hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-navy">
+                        <h3 class="font-bold text-brand-navy group-hover:text-brand-red">Academy Profile</h3>
+                        <p class="mt-2 text-sm leading-6 text-slate-600">Set the academy name, contact information, timezone, locale, and currency.</p>
+                        <span class="mt-4 inline-block text-sm font-semibold text-brand-navy">Manage profile <span aria-hidden="true">→</span></span>
+                    </a>
+                    <a href="{{ route('admin.academy.session') }}" class="group rounded-xl border border-slate-200 bg-white p-5 shadow-sm transition hover:border-brand-navy hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-navy">
+                        <h3 class="font-bold text-brand-navy group-hover:text-brand-red">Academic Session</h3>
+                        <p class="mt-2 text-sm leading-6 text-slate-600">Create and manage the academic periods used by programmes and enrolments.</p>
+                        <span class="mt-4 inline-block text-sm font-semibold text-brand-navy">Manage sessions <span aria-hidden="true">→</span></span>
+                    </a>
+                    @if (auth()->user()?->hasRole('Super Admin'))
+                        <a href="{{ route('admin.academy.payment-charges') }}" class="group rounded-xl border border-slate-200 bg-white p-5 shadow-sm transition hover:border-brand-navy hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-navy">
+                            <h3 class="font-bold text-brand-navy group-hover:text-brand-red">Payment charges</h3>
+                            <p class="mt-2 text-sm leading-6 text-slate-600">Configure gateway charges and invoice VAT rates.</p>
+                            <span class="mt-4 inline-block text-sm font-semibold text-brand-navy">Manage charges <span aria-hidden="true">→</span></span>
+                        </a>
+                    @endif
+                    <a href="{{ route('admin.academy.grade-scale') }}" class="group rounded-xl border border-slate-200 bg-white p-5 shadow-sm transition hover:border-brand-navy hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-navy">
+                        <h3 class="font-bold text-brand-navy group-hover:text-brand-red">Grade Scale</h3>
+                        <p class="mt-2 text-sm leading-6 text-slate-600">Define score bands and the grades used to evaluate results.</p>
+                        <span class="mt-4 inline-block text-sm font-semibold text-brand-navy">Manage grade scales <span aria-hidden="true">→</span></span>
                     </a>
                 @endcan
 

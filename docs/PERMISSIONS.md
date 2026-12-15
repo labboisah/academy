@@ -21,7 +21,7 @@
 | `finance.refunds.approve` | Approve refunds |
 | `academics.results.approve` | Approve academic results |
 | `certificates.issue` | Issue certificates |
-| `users.manage` | Account lifecycle |
+| `users.manage` | Account lifecycle and facilitator account creation |
 | `permissions.manage` | Permission administration |
 | `audit.view` | Read append-only audit history |
 | `academics.configuration.manage` | Manage academy profile, sessions, departments, classrooms and grading scales |

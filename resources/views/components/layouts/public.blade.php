@@ -51,6 +51,22 @@
                                     <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="size-4 shrink-0" stroke="currentColor" stroke-width="1.75"><rect x="3" y="3" width="8" height="8" rx="1"></rect><rect x="13" y="3" width="8" height="5" rx="1"></rect><rect x="13" y="10" width="8" height="11" rx="1"></rect><rect x="3" y="13" width="8" height="8" rx="1"></rect></svg>
                                     Administration dashboard
                                 </a>
+                                @can('academics.configuration.manage')
+                                    <a href="{{ route('admin.departments') }}" class="flex items-center gap-3 rounded-lg px-3 py-2 transition hover:bg-brand-paper hover:text-brand-navy">
+                                        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="size-4 shrink-0" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18M5 21V7l7-4 7 4v14M9 21v-6h6v6M9 9h.01M15 9h.01"></path></svg>
+                                        Department
+                                    </a>
+                                    <a href="{{ route('admin.classrooms') }}" class="flex items-center gap-3 rounded-lg px-3 py-2 transition hover:bg-brand-paper hover:text-brand-navy">
+                                        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="size-4 shrink-0" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18M5 21V5h14v16M5 9h14M9 5V3h6v2M9 13h2m2 0h2m-6 4h2m2 0h2"></path></svg>
+                                        Classroom
+                                    </a>
+                                @endcan
+                                @can('users.manage')
+                                    <a href="{{ route('admin.facilitators') }}" class="flex items-center gap-3 rounded-lg px-3 py-2 transition hover:bg-brand-paper hover:text-brand-navy">
+                                        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="size-4 shrink-0" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="4"></circle><path d="M2 21a7 7 0 0 1 14 0m3-13v6m-3-3h6"></path></svg>
+                                        Facilitator
+                                    </a>
+                                @endcan
                                 @if (! $user->hasPermissionTo('finance.reports.view'))
                                     <a href="{{ route('admin.reports') }}" class="flex items-center gap-3 rounded-lg px-3 py-2 transition hover:bg-brand-paper hover:text-brand-navy">
                                         <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="size-4 shrink-0" stroke="currentColor" stroke-width="1.75"><path d="M4 19V5m0 14h17M8 16v-5m4 5V7m4 9v-8m4 8v-4"></path></svg>
@@ -82,9 +98,23 @@
                             </summary>
                             <div class="grid gap-1 py-1 pl-5">
                                 @can('academics.configuration.manage')
-                                    <a href="{{ route('admin.academy.configuration') }}" class="flex items-center gap-3 rounded-lg px-3 py-2 transition hover:bg-brand-paper hover:text-brand-navy">
-                                        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="size-4 shrink-0" stroke="currentColor" stroke-width="1.75"><path d="M4 5h16v14H4zM8 9h8M8 13h5"></path></svg>
-                                        Academy settings
+                                    <a href="{{ route('admin.academy.profile') }}" class="flex items-center gap-3 rounded-lg px-3 py-2 transition hover:bg-brand-paper hover:text-brand-navy">
+                                        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="size-4 shrink-0" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"></circle><path d="M4 21a8 8 0 0 1 16 0"></path></svg>
+                                        Academy Profile
+                                    </a>
+                                    <a href="{{ route('admin.academy.session') }}" class="flex items-center gap-3 rounded-lg px-3 py-2 transition hover:bg-brand-paper hover:text-brand-navy">
+                                        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="size-4 shrink-0" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"></rect><path d="M16 3v4M8 3v4M3 10h18M8 14h3m-3 3h7"></path></svg>
+                                        Academic Session
+                                    </a>
+                                    @if ($user->hasRole('Super Admin'))
+                                        <a href="{{ route('admin.academy.payment-charges') }}" class="flex items-center gap-3 rounded-lg px-3 py-2 transition hover:bg-brand-paper hover:text-brand-navy">
+                                            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="size-4 shrink-0" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"></rect><circle cx="12" cy="12" r="3"></circle><path d="M7 9h.01M17 15h.01"></path></svg>
+                                            Payment charges
+                                        </a>
+                                    @endif
+                                    <a href="{{ route('admin.academy.grade-scale') }}" class="flex items-center gap-3 rounded-lg px-3 py-2 transition hover:bg-brand-paper hover:text-brand-navy">
+                                        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="size-4 shrink-0" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V5m0 14h16"></path><path d="M8 16v-4m4 4V8m4 8v-6m4 6v-3"></path></svg>
+                                        Grade Scale
                                     </a>
                                 @endcan
                             </div>

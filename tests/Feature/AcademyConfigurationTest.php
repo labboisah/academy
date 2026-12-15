@@ -3,7 +3,11 @@
 namespace Tests\Feature;
 
 use App\Domain\Academics\Actions\SaveGradingScale;
-use App\Livewire\Admin\AcademyConfiguration;
+use App\Livewire\Admin\AcademicSessionConfiguration;
+use App\Livewire\Admin\ClassroomConfiguration;
+use App\Livewire\Admin\DepartmentConfiguration;
+use App\Livewire\Admin\GradeScaleConfiguration;
+use App\Livewire\Admin\PaymentChargesConfiguration;
 use App\Models\AcademicSession;
 use App\Models\Classroom;
 use App\Models\Department;
@@ -38,7 +42,7 @@ class AcademyConfigurationTest extends TestCase
         $superAdmin->assignRole('Super Admin');
 
         Livewire::actingAs($superAdmin)
-            ->test(AcademyConfiguration::class)
+            ->test(PaymentChargesConfiguration::class)
             ->set('paymentSettings.gateway_charge_percentage', '3.00')
             ->set('paymentSettings.gateway_vat_percentage', '7.50')
             ->set('paymentSettings.academy_profit_percentage', '25.00')
@@ -53,11 +57,8 @@ class AcademyConfigurationTest extends TestCase
             'academy_vat_percentage' => '7.50',
         ]);
 
-        $academyAdmin = $this->admin();
-        Livewire::actingAs($academyAdmin)
-            ->test(AcademyConfiguration::class)
-            ->set('paymentSettings.gateway_charge_percentage', '4.00')
-            ->call('savePaymentSettings')
+        $this->actingAs($this->admin())
+            ->get(route('admin.academy.payment-charges'))
             ->assertForbidden();
     }
 
@@ -78,12 +79,49 @@ class AcademyConfigurationTest extends TestCase
             ->assertForbidden();
     }
 
+    public function test_admin_can_open_each_configuration_screen(): void
+    {
+        $admin = $this->admin();
+
+        $pages = [
+            route('admin.academy.profile'),
+            route('admin.academy.session'),
+            route('admin.academy.grade-scale'),
+        ];
+
+        foreach ($pages as $page) {
+            $this->actingAs($admin)->get($page)->assertOk();
+        }
+
+        $superAdmin = User::factory()->create(['status' => 'active']);
+        $superAdmin->assignRole('Super Admin');
+
+        $this->actingAs($superAdmin)
+            ->get(route('admin.academy.payment-charges'))
+            ->assertOk();
+    }
+
+    public function test_admin_can_open_department_and_classroom_screens(): void
+    {
+        $admin = $this->admin();
+
+        $this->actingAs($admin)
+            ->get(route('admin.departments'))
+            ->assertOk()
+            ->assertSeeText('Departments');
+
+        $this->actingAs($admin)
+            ->get(route('admin.classrooms'))
+            ->assertOk()
+            ->assertSeeText('Classrooms');
+    }
+
     public function test_admin_can_create_academic_session_and_archive_it(): void
     {
         $admin = $this->admin();
 
         Livewire::actingAs($admin)
-            ->test(AcademyConfiguration::class)
+            ->test(AcademicSessionConfiguration::class)
             ->set('session.name', '2026/2027')
             ->set('session.code', '2026-2027')
             ->set('session.starts_on', '2026-09-01')
@@ -97,7 +135,7 @@ class AcademyConfigurationTest extends TestCase
         $this->assertSame('active', $session->status);
 
         Livewire::actingAs($admin)
-            ->test(AcademyConfiguration::class)
+            ->test(AcademicSessionConfiguration::class)
             ->call('archiveSession', $session->id);
 
         $this->assertSame('archived', $session->refresh()->status);
@@ -109,7 +147,7 @@ class AcademyConfigurationTest extends TestCase
         Department::create(['name' => 'ICT', 'code' => 'ICT', 'is_active' => true]);
 
         Livewire::actingAs($this->admin())
-            ->test(AcademyConfiguration::class)
+            ->test(DepartmentConfiguration::class)
             ->set('department.name', 'Duplicate ICT')
             ->set('department.code', 'ICT')
             ->call('saveDepartment')
@@ -119,7 +157,7 @@ class AcademyConfigurationTest extends TestCase
     public function test_classroom_validation_enforces_positive_capacity(): void
     {
         Livewire::actingAs($this->admin())
-            ->test(AcademyConfiguration::class)
+            ->test(ClassroomConfiguration::class)
             ->set('classroom.name', 'Lab 1')
             ->set('classroom.code', 'LAB-1')
             ->set('classroom.capacity', 0)
@@ -142,6 +180,26 @@ class AcademyConfigurationTest extends TestCase
         ]);
 
         $this->assertCount(3, $scale->items);
+    }
+
+    public function test_admin_can_save_a_grade_scale_from_its_configuration_screen(): void
+    {
+        Livewire::actingAs($this->admin())
+            ->test(GradeScaleConfiguration::class)
+            ->set('gradingScale.name', 'Standard')
+            ->set('gradingScale.code', 'STANDARD')
+            ->set('gradingItems', [
+                ['grade' => 'A', 'minimum_score' => '70.00', 'maximum_score' => '100.00', 'remark' => 'Excellent'],
+                ['grade' => 'B', 'minimum_score' => '50.00', 'maximum_score' => '69.99', 'remark' => 'Very good'],
+                ['grade' => 'C', 'minimum_score' => '0.00', 'maximum_score' => '49.99', 'remark' => 'Pass'],
+            ])
+            ->call('saveGradingScale')
+            ->assertHasNoErrors();
+
+        $this->assertDatabaseHas('grading_scales', [
+            'name' => 'Standard',
+            'code' => 'STANDARD',
+        ]);
     }
 
     public function test_grading_scale_rejects_overlapping_bands(): void
@@ -183,9 +241,14 @@ class AcademyConfigurationTest extends TestCase
         $classroom = Classroom::create(['name' => 'Room A', 'code' => 'ROOM-A', 'status' => 'active']);
 
         Livewire::actingAs($this->admin())
-            ->test(AcademyConfiguration::class)
+            ->test(DepartmentConfiguration::class)
             ->call('archiveDepartment', $department->id)
-            ->call('archiveClassroom', $classroom->id);
+            ->assertHasNoErrors();
+
+        Livewire::actingAs($this->admin())
+            ->test(ClassroomConfiguration::class)
+            ->call('archiveClassroom', $classroom->id)
+            ->assertHasNoErrors();
 
         $this->assertFalse($department->refresh()->is_active);
         $this->assertSame('archived', $classroom->refresh()->status);

@@ -467,9 +467,30 @@ Route::get('/learning/resources/{resource}', function (LearningResource $resourc
 Route::middleware(['auth', 'active', 'role:Super Admin|Academy Admin|Admissions Officer|Registrar|Finance Officer'])->prefix('admin')->name('admin.')->group(function () {
     Route::view('/', 'admin.dashboard')->name('dashboard');
     Route::get('/audit', fn () => view('admin.audit'))->middleware('permission:audit.view')->name('audit');
+    Route::view('/academy/profile', 'admin.academy-configuration')
+        ->middleware('permission:academics.configuration.manage')
+        ->name('academy.profile');
     Route::view('/academy/configuration', 'admin.academy-configuration')
         ->middleware('permission:academics.configuration.manage')
         ->name('academy.configuration');
+    Route::view('/academy/academic-session', 'admin.academic-session-configuration')
+        ->middleware('permission:academics.configuration.manage')
+        ->name('academy.session');
+    Route::view('/academy/payment-charges', 'admin.payment-charges-configuration')
+        ->middleware(['permission:academics.configuration.manage', 'role:Super Admin'])
+        ->name('academy.payment-charges');
+    Route::view('/academy/grade-scale', 'admin.grade-scale-configuration')
+        ->middleware('permission:academics.configuration.manage')
+        ->name('academy.grade-scale');
+    Route::view('/departments', 'admin.department-configuration')
+        ->middleware('permission:academics.configuration.manage')
+        ->name('departments');
+    Route::view('/classrooms', 'admin.classroom-configuration')
+        ->middleware('permission:academics.configuration.manage')
+        ->name('classrooms');
+    Route::view('/facilitators', 'admin.facilitator-configuration')
+        ->middleware('permission:users.manage')
+        ->name('facilitators');
     Route::view('/admissions', 'admin.admissions')
         ->middleware('permission:admissions.view')
         ->name('admissions');
