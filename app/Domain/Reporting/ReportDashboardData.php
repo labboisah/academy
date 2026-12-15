@@ -7,10 +7,13 @@ use App\Models\Application;
 use App\Models\AssignmentFeedback;
 use App\Models\AttendanceRecord;
 use App\Models\Certificate;
+use App\Models\Classroom;
+use App\Models\Course;
 use App\Models\CourseResult;
 use App\Models\Invoice;
 use App\Models\LessonProgress;
 use App\Models\Payment;
+use App\Models\Student;
 use App\Models\StudentCourseEnrolment;
 use App\Models\StudentEnrolment;
 use App\Models\User;
@@ -51,9 +54,10 @@ class ReportDashboardData
 
     /**
      * @param  array<string, mixed>  $filters
+     * @param  list<string>|null  $sections
      * @return array<string, mixed>
      */
-    public function execute(User $user, array $filters = []): array
+    public function execute(User $user, array $filters = [], ?array $sections = null): array
     {
         $filters = Validator::make($filters, [
             'from' => ['nullable', 'date'],
@@ -68,35 +72,129 @@ class ReportDashboardData
 
         $isInstructor = $user->hasRole('Instructor')
             && ! $user->hasAnyRole(['Super Admin', 'Academy Admin']);
+        $includes = fn (string $section): bool => $sections === null || in_array($section, $sections, true);
         $data = [];
-        if ($user->hasPermissionTo('admissions.view')) {
-            $data['admissions'] = $this->applicationCounts($filters);
-        }
-        if ($user->hasPermissionTo('students.view')) {
-            if ($isInstructor) {
-                $participations = $this->scopeCourseEnrolments(
-                    StudentCourseEnrolment::query(),
-                    $user,
-                    true,
-                    $filters,
-                );
-                $data['enrolments'] = [
-                    'active' => (clone $participations)->where('status', 'active')->count(),
-                    'total' => $participations->count(),
-                    'course_participations' => (clone $participations)->where('status', 'active')->count(),
+        if ($user->hasPermissionTo('academics.structure.manage') && ($includes('programmes') || $includes('courses'))) {
+            if ($includes('programmes')) {
+                $programmeCounts = AdmissionProgramme::query()
+                    ->when(isset($filters['programme_id']), fn (Builder $query) => $query->whereKey($filters['programme_id']))
+                    ->selectRaw('COUNT(*) as total, COALESCE(SUM(CASE WHEN status = ? THEN 1 ELSE 0 END), 0) as active', ['active'])
+                    ->first();
+                $data['programmes'] = [
+                    'active' => (int) $programmeCounts->active,
+                    'total' => (int) $programmeCounts->total,
                 ];
-            } else {
-                $data['enrolments'] = [
-                    'active' => $this->enrolmentQuery($filters)->where('status', 'active')->count(),
-                    'total' => $this->enrolmentQuery($filters)->count(),
-                    'programmes' => AdmissionProgramme::query()->where('status', 'active')->count(),
-                    'course_participations' => StudentCourseEnrolment::query()
-                        ->whereHas('studentEnrolment', fn (Builder $query) => $this->applyEnrolmentFilters($query, $filters))
+            }
+            if ($includes('courses')) {
+                $courseCounts = Course::query()
+                    ->when(isset($filters['programme_id']), fn (Builder $query) => $query->whereHas(
+                        'programmeMappings',
+                        fn (Builder $mappings) => $mappings->where('admission_programme_id', $filters['programme_id']),
+                    ))
+                    ->selectRaw('COUNT(*) as total, COALESCE(SUM(CASE WHEN status = ? THEN 1 ELSE 0 END), 0) as active', ['active'])
+                    ->first();
+                $data['courses'] = [
+                    'active' => (int) $courseCounts->active,
+                    'total' => (int) $courseCounts->total,
+                ];
+            }
+        }
+        if ($user->hasPermissionTo('academics.configuration.manage') && $includes('classrooms')) {
+            $classroomCounts = Classroom::query()
+                ->select('status')
+                ->selectRaw('COUNT(*) as total')
+                ->groupBy('status')
+                ->pluck('total', 'status')
+                ->map(fn ($total): int => (int) $total);
+            $data['classrooms'] = [
+                'active' => (int) ($classroomCounts['active'] ?? 0),
+                'total' => (int) $classroomCounts->sum(),
+            ];
+        }
+        if ($user->hasPermissionTo('users.manage') && $includes('facilitators')) {
+            $facilitatorCounts = User::query()
+                ->role('Instructor')
+                ->select('status')
+                ->selectRaw('COUNT(*) as total')
+                ->groupBy('status')
+                ->pluck('total', 'status')
+                ->map(fn ($total): int => (int) $total);
+            $data['facilitators'] = [
+                'active' => (int) ($facilitatorCounts['active'] ?? 0),
+                'total' => (int) $facilitatorCounts->sum(),
+            ];
+        }
+        if ($user->hasPermissionTo('admissions.view') && ($includes('applications') || $includes('admissions'))) {
+            $applicationCounts = $this->applicationCounts($filters);
+            if ($includes('applications')) {
+                $data['applications'] = $applicationCounts;
+            }
+            if ($includes('admissions')) {
+                $data['admissions'] = [
+                    'approved' => (int) ($applicationCounts['Approved'] ?? 0),
+                    'converted_to_students' => Student::query()
+                        ->whereHas('application', fn (Builder $query) => $this->applyApplicationFilters(
+                            $query->where('status', 'Approved'),
+                            $filters,
+                        ))
                         ->count(),
                 ];
             }
         }
-        if ($user->hasPermissionTo('attendance.view')) {
+        if ($user->hasPermissionTo('students.view') && ($includes('students') || $includes('enrolments'))) {
+            $hasEnrolmentFilters = isset($filters['programme_id'])
+                || isset($filters['session_id'])
+                || isset($filters['from'])
+                || isset($filters['to']);
+            if ($includes('students')) {
+                $studentCounts = Student::query()
+                    ->when($hasEnrolmentFilters || $isInstructor, function (Builder $query) use ($filters, $isInstructor, $user): void {
+                        $query->whereHas('enrolments', function (Builder $enrolments) use ($filters, $isInstructor, $user): void {
+                            $this->applyEnrolmentFilters($enrolments, $filters);
+                            if ($isInstructor) {
+                                $enrolments->whereHas(
+                                    'courseEnrolments.offering',
+                                    fn (Builder $offerings) => $offerings->where('instructor_id', $user->id),
+                                );
+                            }
+                        });
+                    })
+                    ->select('status')
+                    ->selectRaw('COUNT(*) as total')
+                    ->groupBy('status')
+                    ->pluck('total', 'status')
+                    ->map(fn ($total): int => (int) $total);
+                $data['students'] = [
+                    'active' => (int) ($studentCounts['active'] ?? 0),
+                    'total' => (int) $studentCounts->sum(),
+                ];
+            }
+
+            if ($includes('enrolments')) {
+                if ($isInstructor) {
+                    $participations = $this->scopeCourseEnrolments(
+                        StudentCourseEnrolment::query(),
+                        $user,
+                        true,
+                        $filters,
+                    );
+                    $data['enrolments'] = [
+                        'active' => (clone $participations)->where('status', 'active')->count(),
+                        'total' => $participations->count(),
+                        'course_participations' => (clone $participations)->where('status', 'active')->count(),
+                    ];
+                } else {
+                    $data['enrolments'] = [
+                        'active' => $this->enrolmentQuery($filters)->where('status', 'active')->count(),
+                        'total' => $this->enrolmentQuery($filters)->count(),
+                        'course_participations' => StudentCourseEnrolment::query()
+                            ->whereHas('studentEnrolment', fn (Builder $query) => $this->applyEnrolmentFilters($query, $filters))
+                            ->count(),
+                    ];
+                }
+            }
+        }
+        if ($user->hasPermissionTo('attendance.view') && $includes('attendance')) {
             $attendance = AttendanceRecord::query()
                 ->whereHas('courseEnrolment', fn (Builder $query) => $this->scopeCourseEnrolments($query, $user, $isInstructor, $filters))
                 ->when(isset($filters['from']), fn (Builder $query) => $query->whereHas('session', fn (Builder $sessions) => $sessions->whereDate('session_date', '>=', $filters['from'])))
@@ -107,22 +205,45 @@ class ReportDashboardData
                 ->pluck('total', 'status');
             $data['attendance'] = $attendance->all();
         }
-        if ($user->hasPermissionTo('finance.reports.view')) {
-            $invoiceTotals = Invoice::query()
-                ->whereHas('studentEnrolment', fn (Builder $query) => $this->applyEnrolmentFilters($query, $filters))
-                ->selectRaw('COALESCE(SUM(total), 0) as invoiced, COALESCE(SUM(paid_amount), 0) as paid, COALESCE(SUM(balance), 0) as outstanding')
-                ->first();
-            $data['finance'] = [
-                'invoiced' => (string) $invoiceTotals->invoiced,
-                'paid' => (string) $invoiceTotals->paid,
-                'outstanding' => (string) $invoiceTotals->outstanding,
-                'successful_payments' => Payment::query()
-                    ->where('status', 'successful')
+        if ($user->hasPermissionTo('finance.reports.view') && ($includes('finance') || $includes('payments'))) {
+            if ($includes('finance')) {
+                $invoiceTotals = Invoice::query()
                     ->whereHas('studentEnrolment', fn (Builder $query) => $this->applyEnrolmentFilters($query, $filters))
-                    ->count(),
-            ];
+                    ->selectRaw('COALESCE(SUM(total), 0) as invoiced, COALESCE(SUM(paid_amount), 0) as paid, COALESCE(SUM(balance), 0) as outstanding')
+                    ->first();
+                $data['finance'] = [
+                    'invoiced' => (string) $invoiceTotals->invoiced,
+                    'paid' => (string) $invoiceTotals->paid,
+                    'outstanding' => (string) $invoiceTotals->outstanding,
+                    'successful_payments' => Payment::query()
+                        ->where('status', 'successful')
+                        ->whereHas('studentEnrolment', fn (Builder $query) => $this->applyEnrolmentFilters($query, $filters))
+                        ->count(),
+                ];
+            }
+            if ($includes('payments')) {
+                $hasReportFilters = isset($filters['programme_id'])
+                    || isset($filters['session_id'])
+                    || isset($filters['from'])
+                    || isset($filters['to']);
+                $paymentCounts = Payment::query()
+                    ->when($hasReportFilters, fn (Builder $query) => $query->where(function (Builder $payments) use ($filters): void {
+                        $payments
+                            ->whereHas('studentEnrolment', fn (Builder $enrolments) => $this->applyEnrolmentFilters($enrolments, $filters))
+                            ->orWhereHas('application', fn (Builder $applications) => $this->applyApplicationFilters($applications, $filters));
+                    }))
+                    ->select('status')
+                    ->selectRaw('COUNT(*) as total')
+                    ->groupBy('status')
+                    ->pluck('total', 'status')
+                    ->map(fn ($total): int => (int) $total);
+                $data['payments'] = [
+                    'total' => (int) $paymentCounts->sum(),
+                    'by_status' => $paymentCounts->all(),
+                ];
+            }
         }
-        if ($user->hasPermissionTo('academics.results.view')) {
+        if ($user->hasPermissionTo('academics.results.view') && $includes('assessments')) {
             $results = CourseResult::query()
                 ->where('status', 'published')
                 ->whereHas('studentCourseEnrolment', fn (Builder $query) => $this->scopeCourseEnrolments($query, $user, $isInstructor, $filters))
@@ -133,7 +254,7 @@ class ReportDashboardData
                 'average_percentage' => round((float) $results->average_percentage, 2),
             ];
         }
-        if ($user->hasPermissionTo('certificates.view')) {
+        if ($user->hasPermissionTo('certificates.view') && $includes('certificates')) {
             $data['certificates'] = Certificate::query()
                 ->whereHas('studentEnrolment', fn (Builder $query) => $this->applyEnrolmentFilters($query, $filters))
                 ->select('status')
@@ -142,7 +263,7 @@ class ReportDashboardData
                 ->pluck('total', 'status')
                 ->all();
         }
-        if ($user->hasPermissionTo('learning.reports.view')) {
+        if ($user->hasPermissionTo('learning.reports.view') && $includes('learning')) {
             $data['learning'] = [
                 'completed_lessons' => LessonProgress::query()
                     ->where('status', 'completed')
@@ -211,17 +332,25 @@ class ReportDashboardData
      */
     private function applicationCounts(array $filters): array
     {
-        return Application::query()
-            ->when(isset($filters['programme_id']), fn (Builder $query) => $query->where('admission_programme_id', $filters['programme_id']))
-            ->when(isset($filters['session_id']), fn (Builder $query) => $query->where('academic_session_id', $filters['session_id']))
-            ->when(isset($filters['from']), fn (Builder $query) => $query->whereDate('submitted_at', '>=', $filters['from']))
-            ->when(isset($filters['to']), fn (Builder $query) => $query->whereDate('submitted_at', '<=', $filters['to']))
+        return $this->applyApplicationFilters(Application::query(), $filters)
             ->select('status')
             ->selectRaw('COUNT(*) as total')
             ->groupBy('status')
             ->pluck('total', 'status')
             ->map(fn ($total): int => (int) $total)
             ->all();
+    }
+
+    /**
+     * @param  array<string, mixed>  $filters
+     */
+    private function applyApplicationFilters(Builder $query, array $filters): Builder
+    {
+        return $query
+            ->when(isset($filters['programme_id']), fn (Builder $query) => $query->where('admission_programme_id', $filters['programme_id']))
+            ->when(isset($filters['session_id']), fn (Builder $query) => $query->where('academic_session_id', $filters['session_id']))
+            ->when(isset($filters['from']), fn (Builder $query) => $query->whereDate('submitted_at', '>=', $filters['from']))
+            ->when(isset($filters['to']), fn (Builder $query) => $query->whereDate('submitted_at', '<=', $filters['to']));
     }
 
     /**

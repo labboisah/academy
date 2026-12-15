@@ -1,5 +1,47 @@
 # Implementation Log
 
+## 2026-12-15 - Academy dashboard statistics
+
+- Added permission-scoped dashboard totals for programmes, courses, students,
+  applications, admissions, classrooms, facilitators, and payments.
+- Kept application status counts distinct from approved applications and
+  application-to-student conversions.
+- Scoped instructor student totals to assigned course offerings and retained
+  existing programme/session/date filtering for related report data.
+- Restricted payment counts to `finance.reports.view`; unfiltered counts cover
+  all payment records, while filtered counts use linked application or
+  programme-enrolment scope.
+- Updated reporting metric definitions and clarified filter behavior.
+- `php artisan test --compact tests/Feature/ReportingTest.php`: passed, 6 tests
+  and 55 assertions.
+- `composer validate --strict`, `vendor/bin/pint --test`,
+  `npm.cmd run build`, and `git diff --check`: passed. Vite reported the
+  existing optional `fontaine` warning.
+- Full suite: 182 passed, 1 known unrelated failure in
+  `LearningTest::test_student_navigation_exposes_student_pages_without_admin_links`,
+  which still expects the intentionally removed Students certificate link.
+
+## 2026-12-15 - Academic-only dashboard and mobile navigation
+
+- Reduced the admin landing page to its academic overview; detailed reports
+  remain available on the separate Reports page.
+- Scoped dashboard queries to the requested overview sections so finance,
+  attendance, assessments, and learning aggregates are not loaded there.
+- Added a mobile off-canvas sidebar with overlay, transition, Escape-to-close,
+  and accessible expanded/hidden states.
+- Moved authenticated workspace sign-out into the right side of the top bar.
+- Updated the reporting decision and documentation.
+- `php artisan test --compact tests/Feature/AdminDashboardTest.php`: passed,
+  10 tests and 143 assertions.
+- `php artisan test --compact tests/Feature/ReportingTest.php`: passed, 6 tests
+  and 55 assertions.
+- `composer validate --strict`, `vendor/bin/pint --test`,
+  `npm.cmd run build`, and `git diff --check`: passed. Vite reported the
+  existing optional `fontaine` warning.
+- Full suite: 183 passed, 1 known unrelated failure in
+  `LearningTest::test_student_navigation_exposes_student_pages_without_admin_links`,
+  which still expects the intentionally removed Students certificate link.
+
 ## 2026-12-11 - Prompt 1 foundation assessment
 
 - Repository was nearly empty: README and Git metadata only.

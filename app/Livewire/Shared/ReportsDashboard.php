@@ -5,10 +5,24 @@ namespace App\Livewire\Shared;
 use App\Domain\Reporting\ReportDashboardData;
 use App\Models\AcademicSession;
 use App\Models\AdmissionProgramme;
+use Illuminate\Contracts\View\View;
 use Livewire\Component;
 
 class ReportsDashboard extends Component
 {
+    private const ACADEMIC_OVERVIEW_CATEGORIES = [
+        'programmes',
+        'courses',
+        'students',
+        'certificates',
+        'classrooms',
+        'facilitators',
+        'applications',
+        'admissions',
+    ];
+
+    public bool $overviewOnly = false;
+
     public ?string $from = null;
 
     public ?string $to = null;
@@ -27,26 +41,36 @@ class ReportsDashboard extends Component
         ]);
     }
 
-    public function render(ReportDashboardData $dashboardData)
+    public function render(ReportDashboardData $dashboardData): View
     {
         $user = auth()->user();
         abort_unless($user !== null, 403);
-        $canExport = $user->hasRole('Student')
+        $canExport = ! $this->overviewOnly && ($user->hasRole('Student')
             || $user->hasRole('Instructor')
-            || $user->hasPermissionTo('students.view');
+            || $user->hasPermissionTo('students.view'));
         $filters = [
             'from' => $this->from,
             'to' => $this->to,
             'programme_id' => $this->programmeId,
             'session_id' => $this->sessionId,
         ];
+        $report = $dashboardData->execute(
+            $user,
+            $filters,
+            $this->overviewOnly ? self::ACADEMIC_OVERVIEW_CATEGORIES : null,
+        );
 
         return view('livewire.shared.reports-dashboard', [
-            'report' => $dashboardData->execute($user, $filters),
+            'report' => $report,
             'enrolments' => $canExport ? $dashboardData->enrolments($user, $filters) : null,
-            'programmes' => AdmissionProgramme::query()->where('status', 'active')->orderBy('name')->get(),
-            'sessions' => AcademicSession::query()->orderByDesc('starts_on')->get(),
+            'programmes' => $this->overviewOnly
+                ? []
+                : AdmissionProgramme::query()->where('status', 'active')->orderBy('name')->get(),
+            'sessions' => $this->overviewOnly
+                ? []
+                : AcademicSession::query()->orderByDesc('starts_on')->get(),
             'canExport' => $canExport,
+            'overviewOnly' => $this->overviewOnly,
         ]);
     }
 }

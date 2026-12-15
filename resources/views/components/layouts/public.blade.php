@@ -14,8 +14,27 @@
     @if ($showWorkspaceSidebar)
         @php($user = auth()->user())
         @php($isAdminStaff = $user->hasAnyRole(['Super Admin', 'Academy Admin', 'Admissions Officer', 'Registrar', 'Finance Officer']))
-        <div class="min-h-screen lg:grid lg:grid-cols-[17rem_minmax(0,1fr)]">
-            <aside class="border-b border-slate-200 bg-white lg:sticky lg:top-0 lg:h-screen lg:overflow-y-auto lg:border-b-0 lg:border-r">
+        <div
+            x-data="{ sidebarOpen: false, desktop: window.matchMedia('(min-width: 1024px)').matches }"
+            @resize.window="desktop = window.matchMedia('(min-width: 1024px)').matches; if (desktop) sidebarOpen = false"
+            @keydown.escape.window="sidebarOpen = false"
+            class="min-h-screen lg:grid lg:grid-cols-[17rem_minmax(0,1fr)]"
+        >
+            <div
+                x-cloak
+                x-show="sidebarOpen && !desktop"
+                x-transition.opacity
+                @click="sidebarOpen = false"
+                class="fixed inset-0 z-40 bg-slate-950/50 lg:hidden"
+                aria-hidden="true"
+            ></div>
+            <aside
+                id="workspace-sidebar"
+                :class="sidebarOpen && !desktop ? 'translate-x-0' : '-translate-x-full'"
+                :aria-hidden="!desktop && !sidebarOpen"
+                :inert="!desktop && !sidebarOpen"
+                class="fixed inset-y-0 left-0 z-50 flex h-screen w-72 max-w-[calc(100vw-2rem)] -translate-x-full flex-col border-r border-slate-200 bg-white transition-transform duration-300 ease-in-out lg:sticky lg:top-0 lg:z-auto lg:h-screen lg:max-w-none lg:translate-x-0"
+            >
                 <a href="{{ route('dashboard') }}" class="flex items-center gap-3 border-b border-slate-100 px-5 py-4 text-brand-navy">
                     <img
                         src="{{ asset('images/kernelbridge-academy-logo.jpg') }}"
@@ -29,7 +48,7 @@
                         <span class="text-xs font-medium tracking-wide text-slate-500">Academy workspace</span>
                     </span>
                 </a>
-                <nav aria-label="Workspace navigation" class="grid max-h-[58vh] gap-1 overflow-y-auto px-3 py-4 text-sm font-semibold text-slate-600 lg:max-h-[calc(100vh-7rem)]">
+                <nav aria-label="Workspace navigation" class="grid min-h-0 flex-1 content-start gap-1 overflow-y-auto px-3 py-4 text-sm font-semibold text-slate-600">
                     <a href="{{ route('dashboard') }}" class="flex items-center gap-3 rounded-xl px-3 py-2.5 transition hover:bg-brand-paper hover:text-brand-navy focus-visible:outline-2 focus-visible:outline-brand-navy">
                         <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="size-5 shrink-0" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="8" height="8" rx="1"></rect><rect x="13" y="3" width="8" height="5" rx="1"></rect><rect x="13" y="10" width="8" height="11" rx="1"></rect><rect x="3" y="13" width="8" height="8" rx="1"></rect></svg>
                         <span>Dashboard</span>
@@ -320,15 +339,38 @@
                         </details>
                     @endif
                 </nav>
-                <form method="POST" action="{{ route('logout') }}" class="border-t border-slate-100 p-3">
-                    @csrf
-                    <button type="submit" class="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-semibold text-slate-600 transition hover:bg-red-50 hover:text-brand-red focus-visible:outline-2 focus-visible:outline-brand-red">
-                        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="size-5 shrink-0" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M10 17l5-5-5-5m5 5H3"></path><path d="M12 3h7a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-7"></path></svg>
-                        <span>Sign out</span>
-                    </button>
-                </form>
             </aside>
-            <main id="main-content" class="min-w-0">{{ $slot }}</main>
+            <div class="min-w-0">
+                <header class="sticky top-0 z-30 border-b border-slate-200/80 bg-white/95 backdrop-blur">
+                    <div class="flex items-center gap-3 px-4 py-3 sm:px-6 lg:px-8">
+                        <button
+                            type="button"
+                            @click="sidebarOpen = !sidebarOpen"
+                            :aria-expanded="sidebarOpen && !desktop"
+                            aria-expanded="false"
+                            aria-controls="workspace-sidebar"
+                            aria-label="Toggle navigation"
+                            class="inline-flex size-10 shrink-0 items-center justify-center rounded-lg border border-slate-200 text-brand-navy transition hover:bg-brand-paper focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-navy lg:hidden"
+                        >
+                            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="size-5" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h16"></path></svg>
+                            <span class="sr-only">Toggle workspace navigation</span>
+                        </button>
+                        <span class="truncate text-sm font-semibold text-brand-navy">{{ config('academy.name') }}</span>
+                        <form method="POST" action="{{ route('logout') }}" class="ml-auto">
+                            @csrf
+                            <button
+                                type="submit"
+                                aria-label="Sign out"
+                                class="inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold text-slate-600 transition hover:bg-red-50 hover:text-brand-red focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-red"
+                            >
+                                <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="size-5 shrink-0" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M10 17l5-5-5-5m5 5H3"></path><path d="M12 3h7a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-7"></path></svg>
+                                <span>Sign out</span>
+                            </button>
+                        </form>
+                    </div>
+                </header>
+                <main id="main-content" class="min-w-0">{{ $slot }}</main>
+            </div>
         </div>
     @else
         <header class="sticky top-0 z-30 border-b border-slate-200/80 bg-white/95 backdrop-blur">

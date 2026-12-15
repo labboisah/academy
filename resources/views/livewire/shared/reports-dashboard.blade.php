@@ -1,34 +1,45 @@
-<section class="mx-auto max-w-7xl space-y-8 px-4 py-10">
-    <header>
-        <h1 class="text-3xl font-semibold">Dashboard and reports</h1>
-        <p class="mt-2 text-slate-600">Aggregates are calculated from current academy records and scoped to your role.</p>
+<section class="mx-auto max-w-7xl space-y-8 px-4 py-10 sm:px-6 lg:px-8">
+    <header class="flex flex-wrap items-end justify-between gap-4">
+        <div>
+            <h1 class="text-3xl font-semibold">{{ $overviewOnly ? 'Academic overview' : 'Dashboard and reports' }}</h1>
+            <p class="mt-2 text-slate-600">
+                {{ $overviewOnly ? 'A concise summary of current programmes, courses, students, facilities, facilitators, and admissions.' : 'Aggregates are calculated from current academy records and scoped to your role.' }}
+            </p>
+        </div>
+        @if ($overviewOnly)
+            <a href="{{ route('admin.reports') }}" class="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-brand-navy transition hover:border-brand-navy focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-navy">
+                View reports
+            </a>
+        @endif
     </header>
-    @if ($errors->any())
+    @if (!$overviewOnly && $errors->any())
         <div class="rounded-md bg-red-50 p-3 text-sm text-red-800" role="alert">
             @foreach ($errors->all() as $error)
                 <p>{{ $error }}</p>
             @endforeach
         </div>
     @endif
-    <form wire:submit="applyFilters" class="grid gap-4 rounded-xl border border-slate-200 bg-white p-5 md:grid-cols-4">
-        <label class="grid gap-1 text-sm font-medium">From
-            <input type="date" wire:model="from" class="border-slate-300">
-        </label>
-        <label class="grid gap-1 text-sm font-medium">To
-            <input type="date" wire:model="to" class="border-slate-300">
-        </label>
-        <label class="grid gap-1 text-sm font-medium">Programme
-            <select wire:model="programmeId" class="border-slate-300"><option value="">All programmes</option>@foreach ($programmes as $programme)<option value="{{ $programme->id }}">{{ $programme->name }}</option>@endforeach</select>
-        </label>
-        <label class="grid gap-1 text-sm font-medium">Academic session
-            <select wire:model="sessionId" class="border-slate-300"><option value="">All sessions</option>@foreach ($sessions as $session)<option value="{{ $session->id }}">{{ $session->name }}</option>@endforeach</select>
-        </label>
-        <p class="text-sm text-slate-500 md:col-span-4">Filters apply to the displayed summaries and enrolment register.</p>
-        <button type="submit" wire:loading.attr="disabled" wire:target="applyFilters" class="w-fit rounded-lg bg-indigo-700 px-4 py-2 font-semibold text-white disabled:opacity-60 md:col-span-4">
-            <span wire:loading.remove wire:target="applyFilters">Apply filters</span>
-            <span wire:loading wire:target="applyFilters">Applying…</span>
-        </button>
-    </form>
+    @if (!$overviewOnly)
+        <form wire:submit="applyFilters" class="grid gap-4 rounded-xl border border-slate-200 bg-white p-5 md:grid-cols-4">
+            <label class="grid gap-1 text-sm font-medium">From
+                <input type="date" wire:model="from" class="border-slate-300">
+            </label>
+            <label class="grid gap-1 text-sm font-medium">To
+                <input type="date" wire:model="to" class="border-slate-300">
+            </label>
+            <label class="grid gap-1 text-sm font-medium">Programme
+                <select wire:model="programmeId" class="border-slate-300"><option value="">All programmes</option>@foreach ($programmes as $programme)<option value="{{ $programme->id }}">{{ $programme->name }}</option>@endforeach</select>
+            </label>
+            <label class="grid gap-1 text-sm font-medium">Academic session
+                <select wire:model="sessionId" class="border-slate-300"><option value="">All sessions</option>@foreach ($sessions as $session)<option value="{{ $session->id }}">{{ $session->name }}</option>@endforeach</select>
+            </label>
+            <p class="text-sm text-slate-500 md:col-span-4">Filters apply to the displayed summaries and enrolment register where records are linked to a programme, session, or date range.</p>
+            <button type="submit" wire:loading.attr="disabled" wire:target="applyFilters" class="w-fit rounded-lg bg-indigo-700 px-4 py-2 font-semibold text-white disabled:opacity-60 md:col-span-4">
+                <span wire:loading.remove wire:target="applyFilters">Apply filters</span>
+                <span wire:loading wire:target="applyFilters">Applying…</span>
+            </button>
+        </form>
+    @endif
 
     @if (count($report) > 0)
         <div class="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
@@ -56,10 +67,12 @@
             @endforeach
         </div>
     @else
-        <p class="rounded-xl border border-dashed border-slate-300 bg-white p-8 text-slate-600">No report metrics are available for this account.</p>
+        <p class="rounded-xl border border-dashed border-slate-300 bg-white p-8 text-slate-600">
+            {{ $overviewOnly ? 'No academic overview metrics are available for this account.' : 'No report metrics are available for this account.' }}
+        </p>
     @endif
 
-    @if ($canExport)
+    @if ($canExport && !$overviewOnly)
         <section class="overflow-x-auto rounded-xl border border-slate-200 bg-white">
             <div class="flex flex-wrap items-center justify-between gap-3 p-5">
                 <div><h2 class="text-xl font-semibold">Enrolment register</h2><p class="mt-1 text-sm text-slate-600">Names and student numbers are limited to your authorized enrolment scope.</p></div>

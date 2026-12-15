@@ -20,9 +20,36 @@ class AdminDashboardTest extends TestCase
         $this->actingAs($admin)
             ->get(route('admin.dashboard'))
             ->assertOk()
-            ->assertSeeText('Academy configuration and management')
+            ->assertSeeText('Academic overview')
             ->assertSee(route('dashboard'))
+            ->assertSee(route('admin.reports'))
             ->assertDontSeeText('Administration dashboard')
+            ->assertDontSeeText('Academy configuration and management')
+            ->assertDontSeeText('People and facilities')
+            ->assertDontSeeText('Configuration and settings')
+            ->assertDontSeeText('Dashboard and reports')
+            ->assertDontSeeText('Apply filters')
+            ->assertDontSeeText('Enrolment register')
+            ->assertSee('wire:key="report-programmes"', false)
+            ->assertSee('wire:key="report-courses"', false)
+            ->assertSee('wire:key="report-students"', false)
+            ->assertSee('wire:key="report-certificates"', false)
+            ->assertSee('wire:key="report-classrooms"', false)
+            ->assertSee('wire:key="report-facilitators"', false)
+            ->assertSee('wire:key="report-applications"', false)
+            ->assertSee('wire:key="report-admissions"', false)
+            ->assertDontSee('wire:key="report-enrolments"', false)
+            ->assertDontSee('wire:key="report-payments"', false)
+            ->assertDontSee('wire:key="report-finance"', false)
+            ->assertDontSee('wire:key="report-attendance"', false)
+            ->assertDontSee('wire:key="report-assessments"', false)
+            ->assertDontSee('wire:key="report-learning"', false)
+            ->assertSee('id="workspace-sidebar"', false)
+            ->assertSee('aria-controls="workspace-sidebar"', false)
+            ->assertSee('aria-label="Toggle navigation"', false)
+            ->assertSee('transition-transform', false)
+            ->assertSee('class="ml-auto"', false)
+            ->assertSee('aria-label="Sign out"', false)
             ->assertSee(route('admin.academy.profile'))
             ->assertSee(route('admin.academy.session'))
             ->assertSee(route('admin.academy.payment-charges'))
@@ -34,7 +61,7 @@ class AdminDashboardTest extends TestCase
             ->assertSee(route('admin.admissions'))
             ->assertSee(route('admin.admissions.setup'))
             ->assertSee(route('admin.academics.catalog', ['section' => 'programmes']))
-            ->assertSeeText('Academy overview')
+            ->assertSeeText('Academic overview')
             ->assertSee('aria-label="Workspace navigation"', false)
             ->assertDontSee('id="site-footer"', false)
             ->assertSeeText('Administration')
@@ -57,6 +84,20 @@ class AdminDashboardTest extends TestCase
             ->assertDontSeeText('Staff')
             ->assertDontSeeText('Staff reports')
             ->assertSeeText('Students');
+    }
+
+    public function test_admin_can_open_detailed_reports_separately_from_academic_overview(): void
+    {
+        $this->seed(RolePermissionSeeder::class);
+        $admin = User::factory()->create(['status' => 'active']);
+        $admin->assignRole('Super Admin');
+
+        $this->actingAs($admin)
+            ->get(route('admin.reports'))
+            ->assertOk()
+            ->assertSeeText('Dashboard and reports')
+            ->assertSeeText('Apply filters')
+            ->assertSee('wire:key="report-payments"', false);
     }
 
     public function test_student_navigation_shows_finance_and_student_menus_without_staff_or_admin_links(): void

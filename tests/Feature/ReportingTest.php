@@ -11,10 +11,12 @@ use App\Models\ApplicantProfile;
 use App\Models\Application;
 use App\Models\Certificate;
 use App\Models\CertificateTemplate;
+use App\Models\Classroom;
 use App\Models\Course;
 use App\Models\CourseOffering;
 use App\Models\CourseResult;
 use App\Models\Invoice;
+use App\Models\Payment;
 use App\Models\ProgrammeCourse;
 use App\Models\Student;
 use App\Models\StudentCourseEnrolment;
@@ -68,6 +70,7 @@ class ReportingTest extends TestCase
             ->streamedContent();
 
         $this->assertSame(1, $report['enrolments']['total']);
+        $this->assertSame(['active' => 1, 'total' => 1], $report['students']);
         $this->assertSame(1, $report['assessments']['published_results']);
         $this->assertSame(1, $enrolments->total());
         $this->assertSame(1, $enrolments->count());
@@ -76,6 +79,99 @@ class ReportingTest extends TestCase
         $this->assertStringContainsString('REPORT-001', $export);
         $this->assertStringNotContainsString($context['secondStudentUser']->name, $export);
         $this->assertStringNotContainsString('REPORT-002', $export);
+    }
+
+    public function test_admin_dashboard_shows_permission_scoped_academy_statistics(): void
+    {
+        $context = $this->reportingContext();
+        $admin = User::factory()->create(['status' => 'active']);
+        $admin->assignRole('Super Admin');
+        Classroom::query()->create([
+            'name' => 'Reporting Classroom',
+            'code' => 'REPORT-ROOM',
+            'capacity' => 30,
+            'status' => 'active',
+        ]);
+        Classroom::query()->create([
+            'name' => 'Archived Reporting Classroom',
+            'code' => 'REPORT-ARCHIVE',
+            'status' => 'archived',
+        ]);
+        Payment::query()->create([
+            'provider' => 'manual',
+            'provider_reference' => 'REPORT-PAY-1',
+            'idempotency_key' => 'reporting-payment-1',
+            'currency' => 'NGN',
+            'amount' => '75.00',
+            'status' => 'successful',
+            'student_enrolment_id' => $context['firstEnrolment']->id,
+        ]);
+        Payment::query()->create([
+            'provider' => 'manual',
+            'provider_reference' => 'REPORT-PAY-2',
+            'idempotency_key' => 'reporting-payment-2',
+            'currency' => 'NGN',
+            'amount' => '25.00',
+            'status' => 'pending',
+            'application_id' => Student::query()
+                ->where('student_number', 'REPORT-002')
+                ->value('application_id'),
+        ]);
+
+        $report = app(ReportDashboardData::class)->execute($admin);
+
+        $this->assertSame(['active' => 7, 'total' => 7], $report['programmes']);
+        $this->assertSame(['active' => 2, 'total' => 2], $report['courses']);
+        $this->assertSame(['active' => 2, 'total' => 2], $report['students']);
+        $this->assertSame(2, $report['applications']['Approved']);
+        $this->assertSame(['approved' => 2, 'converted_to_students' => 2], $report['admissions']);
+        $this->assertSame(['active' => 1, 'total' => 2], $report['classrooms']);
+        $this->assertSame(['active' => 1, 'total' => 1], $report['facilitators']);
+        $this->assertSame(1, (int) $report['certificates']['issued']);
+        $this->assertSame(2, $report['payments']['total']);
+        $this->assertSame(1, $report['payments']['by_status']['successful']);
+        $this->assertSame(1, $report['payments']['by_status']['pending']);
+
+        $this->actingAs($admin)
+            ->get(route('admin.dashboard'))
+            ->assertOk()
+            ->assertSeeText('Programmes')
+            ->assertSeeText('Courses')
+            ->assertSeeText('Students')
+            ->assertSeeText('Applications')
+            ->assertSeeText('Admissions')
+            ->assertSeeText('Classrooms')
+            ->assertSeeText('Facilitators')
+            ->assertSeeText('Certificates')
+            ->assertSeeText('Payments');
+    }
+
+    public function test_finance_officer_sees_payment_aggregates_without_academic_statistics(): void
+    {
+        $context = $this->reportingContext();
+        $financeOfficer = User::factory()->create(['status' => 'active']);
+        $financeOfficer->assignRole('Finance Officer');
+        Payment::query()->create([
+            'provider' => 'manual',
+            'provider_reference' => 'REPORT-FINANCE-PAY',
+            'idempotency_key' => 'reporting-finance-payment',
+            'currency' => 'NGN',
+            'amount' => '75.00',
+            'status' => 'successful',
+            'student_enrolment_id' => $context['firstEnrolment']->id,
+        ]);
+
+        $report = app(ReportDashboardData::class)->execute($financeOfficer);
+
+        $this->assertSame(1, $report['payments']['total']);
+        $this->assertSame(1, $report['payments']['by_status']['successful']);
+        $this->assertArrayNotHasKey('programmes', $report);
+        $this->assertArrayNotHasKey('courses', $report);
+        $this->assertArrayNotHasKey('students', $report);
+        $this->assertArrayNotHasKey('classrooms', $report);
+        $this->assertArrayNotHasKey('facilitators', $report);
+        $this->assertArrayNotHasKey('applications', $report);
+        $this->assertArrayNotHasKey('admissions', $report);
     }
 
     public function test_report_filters_reject_reversed_date_ranges(): void
