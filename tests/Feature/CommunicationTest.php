@@ -4,14 +4,21 @@ namespace Tests\Feature;
 
 use App\Domain\Communication\Actions\PublishAnnouncement;
 use App\Domain\Communication\Actions\RetryCommunicationDelivery;
+use App\Domain\Communication\Actions\SendSms;
+use App\Domain\Communication\Data\SmsDeliveryResult;
 use App\Jobs\Communication\DeliverAnnouncementEmail;
+use App\Jobs\Communication\DeliverAnnouncementSms;
 use App\Livewire\Admin\CommunicationManager;
 use App\Livewire\Shared\NotificationsInbox;
 use App\Mail\Communication\AnnouncementMail;
 use App\Models\Announcement;
+use App\Models\ApplicantProfile;
 use App\Models\CommunicationDelivery;
 use App\Models\User;
+use App\Models\UserProfile;
 use Database\Seeders\RolePermissionSeeder;
+use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Contracts\Queue\ShouldBeEncrypted;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Queue;
@@ -183,5 +190,318 @@ class CommunicationTest extends TestCase
 
         $this->assertDatabaseCount('announcements', 0);
         $this->assertDatabaseCount('communication_deliveries', 0);
+    }
+
+    public function test_individual_sms_announcement_targets_only_the_selected_active_user(): void
+    {
+        $this->seed(RolePermissionSeeder::class);
+        $admin = User::factory()->create(['status' => 'active']);
+        $admin->assignRole('Academy Admin');
+        $recipient = User::factory()->create([
+            'name' => 'Individual Recipient',
+            'status' => 'active',
+        ]);
+        UserProfile::query()->create([
+            'user_id' => $recipient->id,
+            'phone' => '0816 246 3010',
+        ]);
+        $anotherRecipient = User::factory()->create([
+            'name' => 'Another Recipient',
+            'status' => 'active',
+        ]);
+        UserProfile::query()->create([
+            'user_id' => $anotherRecipient->id,
+            'phone' => '0803 000 0000',
+        ]);
+        $inactiveUser = User::factory()->create([
+            'name' => 'Individual Recipient Suspended',
+            'status' => 'suspended',
+        ]);
+        Queue::fake();
+        $this->configureSms();
+
+        Livewire::actingAs($admin)
+            ->test(CommunicationManager::class)
+            ->set('audienceType', 'user')
+            ->set('recipientSearch', 'Individual Recipient')
+            ->assertSee($recipient->email)
+            ->assertDontSee($inactiveUser->email)
+            ->set('audienceValue', (string) $recipient->id)
+            ->set('title', 'Individual SMS')
+            ->set('body', 'A private announcement.')
+            ->set('deliveryChannel', 'sms')
+            ->call('publish')
+            ->assertHasNoErrors()
+            ->assertSee('SMS delivery was queued or attempted for 1 user.');
+
+        $announcement = Announcement::query()->where('title', 'Individual SMS')->firstOrFail();
+        $this->assertSame('user', $announcement->audience_type);
+        $this->assertSame((string) $recipient->id, $announcement->audience_value);
+        $this->assertDatabaseHas('communication_deliveries', [
+            'announcement_id' => $announcement->id,
+            'user_id' => $recipient->id,
+            'channel' => 'in_app',
+            'status' => 'delivered',
+        ]);
+        $this->assertDatabaseHas('communication_deliveries', [
+            'announcement_id' => $announcement->id,
+            'user_id' => $recipient->id,
+            'channel' => 'sms',
+            'status' => 'pending',
+        ]);
+        $this->assertDatabaseMissing('communication_deliveries', [
+            'announcement_id' => $announcement->id,
+            'user_id' => $anotherRecipient->id,
+        ]);
+        Queue::assertPushedOn(
+            'sms',
+            DeliverAnnouncementSms::class,
+            fn (DeliverAnnouncementSms $job): bool => $job->phoneNumber === '2348162463010'
+                && $job->deliveryIds !== []
+                && $job instanceof ShouldBeEncrypted
+                && $job->tries === 1,
+        );
+    }
+
+    public function test_bulk_sms_deduplicates_phone_numbers_and_records_unreachable_users(): void
+    {
+        $this->seed(RolePermissionSeeder::class);
+        $admin = User::factory()->create(['status' => 'active']);
+        $admin->assignRole('Academy Admin');
+        $firstStudent = User::factory()->create(['status' => 'active']);
+        $firstStudent->assignRole('Student');
+        UserProfile::query()->create([
+            'user_id' => $firstStudent->id,
+            'phone' => '0816 246 3010',
+        ]);
+        $secondStudent = User::factory()->create(['status' => 'active']);
+        $secondStudent->assignRole('Student');
+        ApplicantProfile::query()->create([
+            'user_id' => $secondStudent->id,
+            'is_managed' => false,
+            'first_name' => 'Second',
+            'last_name' => 'Student',
+            'email' => $secondStudent->email,
+            'phone' => '+234 816 246 3010',
+        ]);
+        $unreachableStudent = User::factory()->create(['status' => 'active']);
+        $unreachableStudent->assignRole('Student');
+        Queue::fake();
+        $this->configureSms();
+        $announcement = Announcement::query()->create([
+            'author_id' => $admin->id,
+            'title' => 'Bulk SMS',
+            'body' => 'A bulk SMS announcement.',
+            'audience_type' => 'students',
+            'delivery_channel' => 'sms',
+        ]);
+
+        app(PublishAnnouncement::class)->execute($admin, $announcement);
+
+        $this->assertDatabaseHas('announcements', [
+            'id' => $announcement->id,
+            'sms_unreachable_count' => 1,
+        ]);
+        $this->assertDatabaseHas('communication_deliveries', [
+            'announcement_id' => $announcement->id,
+            'user_id' => $unreachableStudent->id,
+            'channel' => 'sms',
+            'status' => 'skipped',
+            'last_error' => 'missing_or_invalid_phone',
+        ]);
+        $this->assertSame(3, CommunicationDelivery::query()
+            ->where('announcement_id', $announcement->id)
+            ->where('channel', 'in_app')
+            ->count());
+        Queue::assertPushed(DeliverAnnouncementSms::class, 1);
+        Queue::assertPushedOn(
+            'sms',
+            DeliverAnnouncementSms::class,
+            fn (DeliverAnnouncementSms $job): bool => $job->phoneNumber === '2348162463010'
+                && count($job->deliveryIds) === 2,
+        );
+    }
+
+    public function test_sms_acceptance_is_tracked_without_marking_the_delivery_confirmed(): void
+    {
+        $recipient = User::factory()->create(['status' => 'active']);
+        $announcement = Announcement::query()->create([
+            'author_id' => $recipient->id,
+            'title' => 'Accepted SMS',
+            'body' => 'Provider acceptance is not a receipt.',
+            'audience_type' => 'all',
+            'delivery_channel' => 'sms',
+            'published_at' => now(),
+        ]);
+        $delivery = CommunicationDelivery::query()->create([
+            'announcement_id' => $announcement->id,
+            'user_id' => $recipient->id,
+            'channel' => 'sms',
+            'status' => 'pending',
+        ]);
+        $sendSms = $this->mock(SendSms::class);
+        $sendSms->shouldReceive('execute')
+            ->once()
+            ->with('2348162463010', "Accepted SMS\nProvider acceptance is not a receipt.")
+            ->andReturn(SmsDeliveryResult::accepted('provider-123', 'direct-refund'));
+        $job = new DeliverAnnouncementSms($announcement->id, '2348162463010', [$delivery->id]);
+
+        $job->handle($sendSms);
+
+        $delivery->refresh();
+        $this->assertSame('accepted', $delivery->status);
+        $this->assertSame('provider-123', $delivery->provider_message_id);
+        $this->assertNotNull($delivery->accepted_at);
+        $this->assertNull($delivery->delivered_at);
+        $this->assertSame(1, $delivery->attempts);
+    }
+
+    public function test_sms_failure_records_a_safe_failed_state_without_retrying(): void
+    {
+        $recipient = User::factory()->create(['status' => 'active']);
+        $announcement = Announcement::query()->create([
+            'author_id' => $recipient->id,
+            'title' => 'Failed SMS',
+            'body' => 'Provider request failed.',
+            'audience_type' => 'all',
+            'delivery_channel' => 'sms',
+            'published_at' => now(),
+        ]);
+        $delivery = CommunicationDelivery::query()->create([
+            'announcement_id' => $announcement->id,
+            'user_id' => $recipient->id,
+            'channel' => 'sms',
+            'status' => 'processing',
+            'attempts' => 1,
+        ]);
+        $job = new DeliverAnnouncementSms($announcement->id, '2348162463010', [$delivery->id]);
+
+        $job->failed(new RuntimeException('Sensitive provider response'));
+
+        $delivery->refresh();
+        $this->assertSame('failed', $delivery->status);
+        $this->assertSame('RuntimeException', $delivery->last_error);
+        $this->assertSame(1, $job->tries);
+        $this->assertSame(1, $delivery->attempts);
+    }
+
+    public function test_sms_without_valid_phones_still_publishes_in_app_and_reports_skips(): void
+    {
+        $this->seed(RolePermissionSeeder::class);
+        $admin = User::factory()->create(['status' => 'active']);
+        $admin->assignRole('Academy Admin');
+        $student = User::factory()->create(['status' => 'active']);
+        $student->assignRole('Student');
+        $this->configureSms();
+        Queue::fake();
+
+        Livewire::actingAs($admin)
+            ->test(CommunicationManager::class)
+            ->set('title', 'No reachable students')
+            ->set('body', 'No valid phone numbers exist.')
+            ->set('audienceType', 'students')
+            ->set('deliveryChannel', 'sms')
+            ->call('publish')
+            ->assertHasNoErrors()
+            ->assertSee('SMS delivery was queued or attempted for 0 users');
+
+        $announcement = Announcement::query()->where('title', 'No reachable students')->firstOrFail();
+        $this->assertDatabaseHas('communication_deliveries', [
+            'announcement_id' => $announcement->id,
+            'user_id' => $student->id,
+            'channel' => 'in_app',
+            'status' => 'delivered',
+        ]);
+        $this->assertDatabaseHas('communication_deliveries', [
+            'announcement_id' => $announcement->id,
+            'user_id' => $student->id,
+            'channel' => 'sms',
+            'status' => 'skipped',
+        ]);
+        Queue::assertNothingPushed();
+    }
+
+    public function test_sms_without_provider_configuration_is_rejected_before_publication(): void
+    {
+        $this->seed(RolePermissionSeeder::class);
+        $admin = User::factory()->create(['status' => 'active']);
+        $admin->assignRole('Academy Admin');
+        config([
+            'services.bulksms_nigeria.api_token' => null,
+            'services.bulksms_nigeria.sender_id' => null,
+            'services.bulksms_nigeria.dry_run' => false,
+        ]);
+
+        Livewire::actingAs($admin)
+            ->test(CommunicationManager::class)
+            ->set('title', 'Unconfigured SMS')
+            ->set('body', 'This should not publish.')
+            ->set('deliveryChannel', 'sms')
+            ->call('publish')
+            ->assertHasErrors('deliveryChannel');
+
+        $this->assertDatabaseCount('announcements', 0);
+        $this->assertDatabaseCount('communication_deliveries', 0);
+    }
+
+    public function test_user_without_announcement_permission_cannot_publish(): void
+    {
+        $this->seed(RolePermissionSeeder::class);
+        $user = User::factory()->create(['status' => 'active']);
+        $announcement = Announcement::query()->create([
+            'author_id' => $user->id,
+            'title' => 'Unauthorized notice',
+            'body' => 'This should remain a draft.',
+            'audience_type' => 'all',
+        ]);
+
+        try {
+            app(PublishAnnouncement::class)->execute($user, $announcement);
+            $this->fail('A user without the communication permission must not publish announcements.');
+        } catch (AuthorizationException) {
+            $this->assertNull($announcement->refresh()->published_at);
+        }
+    }
+
+    public function test_sms_dry_run_is_recorded_as_simulated_not_accepted(): void
+    {
+        $recipient = User::factory()->create(['status' => 'active']);
+        $announcement = Announcement::query()->create([
+            'author_id' => $recipient->id,
+            'title' => 'Simulated SMS',
+            'body' => 'No provider request is made.',
+            'audience_type' => 'all',
+            'delivery_channel' => 'sms',
+            'published_at' => now(),
+        ]);
+        $delivery = CommunicationDelivery::query()->create([
+            'announcement_id' => $announcement->id,
+            'user_id' => $recipient->id,
+            'channel' => 'sms',
+            'status' => 'pending',
+        ]);
+        $sendSms = $this->mock(SendSms::class);
+        $sendSms->shouldReceive('execute')
+            ->once()
+            ->with('2348162463010', "Simulated SMS\nNo provider request is made.")
+            ->andReturn(SmsDeliveryResult::simulated('direct-refund'));
+        $job = new DeliverAnnouncementSms($announcement->id, '2348162463010', [$delivery->id]);
+
+        $job->handle($sendSms);
+
+        $delivery->refresh();
+        $this->assertSame('simulated', $delivery->status);
+        $this->assertNull($delivery->provider_message_id);
+        $this->assertNull($delivery->accepted_at);
+        $this->assertNull($delivery->delivered_at);
+    }
+
+    private function configureSms(): void
+    {
+        config([
+            'services.bulksms_nigeria.api_token' => 'test-api-token',
+            'services.bulksms_nigeria.sender_id' => 'Academy',
+            'services.bulksms_nigeria.dry_run' => true,
+        ]);
     }
 }

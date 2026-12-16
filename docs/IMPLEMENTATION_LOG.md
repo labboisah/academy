@@ -1008,3 +1008,14 @@
 - Verification: Applicant registration and SMS integration tests passed (12 tests, 65 assertions); Pint and production asset build passed; `git diff --check` passed. The build reported the existing optional `fontaine` warning.
 - Documentation updated: Communication failure and retry guidance.
 - Completion status: Complete.
+
+## 2026-12-16 - Provider-selectable admin announcements
+
+- Scope completed: Admins can publish announcements to the existing bulk audiences or one searched active user, choose Email or SMS as the single external channel, and retain in-app delivery for every selected recipient.
+- SMS handling: Resolve phone numbers from `user_profiles` then applicant profiles, normalize and deduplicate numbers, encrypt jobs on the `sms` queue, and make one provider attempt. Track accepted, simulated, failed, and skipped deliveries, provider message IDs, timestamps, and unreachable-recipient totals. If no target has a valid number, the announcement still publishes in-app and reports that SMS was unavailable. SMS failures require provider reconciliation before any manual resend.
+- User safeguards: Show an SMS charge confirmation, reject SMS publication when the required sender ID or API token is missing, and do not automatically retry potentially billable SMS. Existing email delivery and retry behavior remain unchanged.
+- Tests: Communication and SMS feature tests passed (19 tests, 81 assertions), including individual and bulk targeting, active-user search, phone normalization/deduplication and fallback, missing-phone reporting, email regressions, SMS accepted/simulated/failed states, provider configuration, and authorization.
+- Validation: `composer validate --strict`, `vendor\bin\pint --dirty --format agent`, targeted feature tests, and `npm.cmd run build` passed. The asset build emitted the existing optional `fontaine` warning. Full suite: 206 of 207 tests passed; the remaining existing unrelated `LearningTest::test_student_navigation_exposes_student_pages_without_admin_links` still expects the removed Students Certificates link. `git diff --check` passed.
+- Documentation updated: Communication operations and delivery-channel decision.
+- Deployment note: Apply the new communication schema migration and run a worker listening to `sms,default`; configure BulkSMS Nigeria credentials before selecting SMS.
+- Completion status: Complete; one known unrelated student-navigation assertion remains failing.

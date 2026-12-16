@@ -45,6 +45,11 @@ class User extends Authenticatable implements MustVerifyEmail
         return $this->hasOne(ApplicantProfile::class);
     }
 
+    public function userProfile(): HasOne
+    {
+        return $this->hasOne(UserProfile::class);
+    }
+
     public function applications(): HasMany
     {
         return $this->hasMany(Application::class);

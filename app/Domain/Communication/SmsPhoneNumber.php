@@ -2,6 +2,7 @@
 
 namespace App\Domain\Communication;
 
+use App\Models\User;
 use InvalidArgumentException;
 
 final class SmsPhoneNumber
@@ -26,5 +27,27 @@ final class SmsPhoneNumber
         }
 
         return $digits;
+    }
+
+    public static function forUser(User $user): ?string
+    {
+        $phoneNumbers = [
+            $user->userProfile?->phone,
+            $user->applicantProfile?->phone,
+        ];
+
+        foreach ($phoneNumbers as $phoneNumber) {
+            if (! is_string($phoneNumber) || trim($phoneNumber) === '') {
+                continue;
+            }
+
+            try {
+                return self::normalize($phoneNumber);
+            } catch (InvalidArgumentException) {
+                continue;
+            }
+        }
+
+        return null;
     }
 }

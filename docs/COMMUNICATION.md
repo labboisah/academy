@@ -3,17 +3,19 @@
 ## Announcements and audiences
 
 Users with `communication.announcements.manage` can publish announcements to
-all active accounts, active students, active instructors, a selected role, or
-users with an enrolment in a selected programme. Announcement titles and
-message bodies are stored once; recipient delivery rows contain channel,
-status, timestamps, and a bounded error identifier, not copied message
-content.
+all active accounts, active students, active instructors, a selected role,
+users with an enrolment in a selected programme, or one selected active user.
+For each announcement, the administrator chooses one external channel (email
+or SMS); the in-app notification remains enabled for the full audience.
+Announcement titles and message bodies are stored once; recipient delivery
+rows contain channel, status, timestamps, and a bounded error identifier, not
+copied message content.
 
-Publishing creates a delivered in-app notification and a pending email
+Publishing creates a delivered in-app notification and a pending email or SMS
 delivery for each matching user. These records and the announcement are
-created atomically. Email jobs dispatch after commit so communication failure
-cannot roll back the source admission, payment, or result workflow. Recipients
-can mark only their own in-app notifications as read.
+created atomically. Email and SMS jobs dispatch after commit so external
+communication cannot interrupt source admission, payment, or result workflows.
+Recipients can mark only their own in-app notifications as read.
 
 ## Email retries and SMS
 
@@ -34,17 +36,25 @@ environment; the API base URL and gateway have documented defaults in
 without making an HTTP request.
 
 `SendSms` sends one message synchronously and returns the provider acceptance
-status and message ID; acceptance is not a delivery receipt. `SendBulkSms`
-normalizes and deduplicates recipients, then dispatches one encrypted job per
-recipient on the `sms` queue after the surrounding database transaction
-commits. SMS jobs make one attempt because a timeout can happen after the
-provider has accepted a billable request; reconcile failures before manually
-resending to avoid accidental duplicates. Connection failures surface as a
-safe, actionable `SmsProviderException` without exposing provider response
-text or credentials.
+status and message ID; acceptance is not a delivery receipt. Announcement
+SMS resolves a number from the user's profile first, then the applicant
+profile. Numbers are normalized and duplicate numbers receive one provider
+send while each user's delivery is tracked. Missing or invalid numbers are
+recorded as skipped and shown in the admin report; if none are reachable, the
+in-app announcement still publishes without claiming an SMS was sent.
+
+Announcement SMS jobs are encrypted and make one attempt because a timeout
+can happen after the provider has accepted a billable request. The admin
+report distinguishes accepted, simulated, failed, and skipped SMS; failures
+must be reconciled with provider status before a manual resend. Bulk SMS
+utilities also normalize and deduplicate recipients, then dispatch encrypted
+jobs on the `sms` queue after the surrounding database transaction commits.
+Connection failures surface as a safe, actionable `SmsProviderException`
+without exposing provider response text or credentials.
 
 Run a Laravel queue worker for asynchronous email and SMS delivery in deployed
 environments, for example `php artisan queue:work --queue=sms,default`. A
 synchronous queue driver sends jobs inline and is intended only for local
-development or tests. SMS is exposed as a reusable integration; announcement
-SMS UI and delivery-report polling are not part of this implementation.
+development or tests. Announcement delivery reports reflect provider
+acceptance, not downstream delivery receipts; automated receipt polling is
+not implemented.

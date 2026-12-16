@@ -9,7 +9,7 @@ class CommunicationDelivery extends Model
 {
     protected $fillable = [
         'announcement_id', 'user_id', 'channel', 'status', 'attempts',
-        'last_error', 'delivered_at', 'read_at',
+        'last_error', 'delivered_at', 'accepted_at', 'read_at', 'provider_message_id',
     ];
 
     protected function casts(): array
@@ -17,6 +17,7 @@ class CommunicationDelivery extends Model
         return [
             'attempts' => 'integer',
             'delivered_at' => 'datetime',
+            'accepted_at' => 'datetime',
             'read_at' => 'datetime',
         ];
     }
