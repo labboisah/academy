@@ -7,10 +7,13 @@ use App\Livewire\Auth\Register;
 use App\Models\User;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Auth\Notifications\VerifyEmail;
+use Illuminate\Contracts\Mail\Factory as MailFactory;
+use Illuminate\Contracts\Mail\Mailer;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\URL;
 use Livewire\Livewire;
+use Symfony\Component\Mailer\Exception\TransportException;
 use Tests\TestCase;
 
 class ApplicantRegistrationTest extends TestCase
@@ -51,7 +54,9 @@ class ApplicantRegistrationTest extends TestCase
         $this->get(route('verification.notice'))
             ->assertOk()
             ->assertSee($user->email)
-            ->assertSee('Verify your email to continue to your application');
+            ->assertSee('Verify your email to continue to your application')
+            ->assertDontSee('workspace-sidebar')
+            ->assertSee('Sign out');
 
         $this->get(route('admissions.apply'))
             ->assertRedirect(route('verification.notice'));
@@ -75,6 +80,50 @@ class ApplicantRegistrationTest extends TestCase
 
         $this->assertTrue($user->fresh()->hasVerifiedEmail());
         $this->get(route('admissions.apply'))->assertOk();
+    }
+
+    public function test_verification_resend_returns_json_confirmation_for_the_interactive_form(): void
+    {
+        $user = User::factory()->unverified()->create(['status' => 'active']);
+        Notification::fake();
+
+        $this->actingAs($user)
+            ->postJson(route('verification.send'))
+            ->assertOk()
+            ->assertJsonPath('message', 'A new verification link has been sent to your email address.');
+
+        Notification::assertSentTo($user, VerifyEmail::class);
+    }
+
+    public function test_verification_resend_shows_custom_feedback_when_mail_transport_is_unavailable(): void
+    {
+        $user = User::factory()->unverified()->create(['status' => 'active']);
+        $mailer = \Mockery::mock(Mailer::class);
+        $mailer->shouldReceive('send')
+            ->twice()
+            ->andThrow(new TransportException('SMTP connection timed out'));
+        $mailFactory = \Mockery::mock(MailFactory::class);
+        $mailFactory->shouldReceive('mailer')
+            ->twice()
+            ->andReturn($mailer);
+        $this->app->instance(MailFactory::class, $mailFactory);
+        $this->actingAs($user);
+
+        $this->postJson(route('verification.send'))
+            ->assertStatus(503)
+            ->assertJsonPath(
+                'message',
+                'A temporary network or mail-service issue prevented the verification email from being sent. Check your connection and try again.',
+            );
+
+        $this->from(route('verification.notice'))
+            ->post(route('verification.send'))
+            ->assertRedirect(route('verification.notice'))
+            ->assertSessionHas('status', 'verification-link-failed');
+
+        $this->get(route('verification.notice'))
+            ->assertOk()
+            ->assertSee('A temporary network or mail-service issue prevented the verification email from being sent.');
     }
 
     public function test_unverified_applicant_is_sent_to_the_verification_notice_after_login(): void

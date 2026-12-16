@@ -1,1 +1,0 @@
-var e=()=>{window.Alpine.data(`flutterwavePaymentForm`,()=>({error:``,processing:!1,async submitPayment(){this.error=``,this.processing=!0;try{await this.$wire.start()}catch(e){this.error=e instanceof Error?e.message:`Payment checkout could not be prepared. Please try again.`}finally{this.processing=!1}}}))};window.Alpine?e():document.addEventListener(`alpine:init`,e,{once:!0});

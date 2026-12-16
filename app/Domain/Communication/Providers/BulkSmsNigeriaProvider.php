@@ -7,6 +7,7 @@ use App\Domain\Communication\Data\SmsDeliveryResult;
 use App\Domain\Communication\Exceptions\SmsProviderException;
 use App\Domain\Communication\SmsMessage;
 use App\Domain\Communication\SmsPhoneNumber;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
 use RuntimeException;
 
@@ -47,16 +48,24 @@ class BulkSmsNigeriaProvider implements SmsProvider
         }
 
         $endpoint = str_ends_with($baseUrl, '/sms') ? $baseUrl : $baseUrl.'/sms';
-        $response = Http::acceptJson()
-            ->withToken($apiToken)
-            ->connectTimeout(3)
-            ->timeout(15)
-            ->post($endpoint, [
-                'from' => $senderId,
-                'to' => $recipient,
-                'body' => $smsMessage->body,
-                'gateway' => $smsMessage->gateway,
-            ]);
+        try {
+            $response = Http::acceptJson()
+                ->withToken($apiToken)
+                ->connectTimeout(3)
+                ->timeout(15)
+                ->post($endpoint, [
+                    'from' => $senderId,
+                    'to' => $recipient,
+                    'body' => $smsMessage->body,
+                    'gateway' => $smsMessage->gateway,
+                ]);
+        } catch (ConnectionException) {
+            throw new SmsProviderException(
+                'The SMS provider connection failed. Delivery could not be confirmed; check the provider delivery status before manually retrying.',
+                null,
+                null,
+            );
+        }
 
         $payload = $response->json();
         $data = is_array($payload) && is_array($payload['data'] ?? null)

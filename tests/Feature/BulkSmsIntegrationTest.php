@@ -77,6 +77,24 @@ class BulkSmsIntegrationTest extends TestCase
         }
     }
 
+    public function test_sms_connection_failure_returns_actionable_network_feedback(): void
+    {
+        $this->configureSms();
+        Http::fake([
+            '*' => Http::failedConnection(),
+        ]);
+
+        try {
+            app(SendSms::class)->execute('08162463010', 'Test message.');
+            $this->fail('A failed provider connection should throw an SMS provider exception.');
+        } catch (SmsProviderException $exception) {
+            $this->assertNull($exception->httpStatus);
+            $this->assertStringContainsString('provider connection failed', $exception->getMessage());
+            $this->assertStringContainsString('check the provider delivery status', $exception->getMessage());
+            $this->assertStringNotContainsString('test-api-token', $exception->getMessage());
+        }
+    }
+
     public function test_bulk_sms_deduplicates_normalized_recipients_and_queues_encrypted_jobs(): void
     {
         $this->configureSms();

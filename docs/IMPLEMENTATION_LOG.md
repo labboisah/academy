@@ -993,3 +993,18 @@
 - Documentation updated: Communication operations and SMS delivery decision.
 - Known defects and limitations: Provider acceptance is not a delivery receipt; failed ambiguous sends require reconciliation before a manual resend.
 - Completion status: Complete; the one unrelated existing student-navigation assertion remains failing.
+
+## 2026-12-16 - Hide sidebar on email verification
+
+- Scope completed: Removed the workspace sidebar and its mobile toggle from the email-verification screen while retaining the authenticated header and sign-out action.
+- Tests: Applicant registration and email-verification feature tests passed (4 tests, 34 assertions), including checks that the sidebar is absent and sign-out remains available.
+- Routes, permissions, and verification behavior: Unchanged.
+- Completion status: Complete.
+
+## 2026-12-16 - Show network errors during message sending
+
+- Scope completed: Verification-email resends now show custom feedback for mail transport errors and browser offline/interrupted/20-second timeout cases. The SMS provider maps HTTP connection failures to a safe actionable exception without exposing provider response details.
+- Safety: SMS jobs remain single-attempt; uncertain deliveries must be reconciled before a manual resend.
+- Verification: Applicant registration and SMS integration tests passed (12 tests, 65 assertions); Pint and production asset build passed; `git diff --check` passed. The build reported the existing optional `fontaine` warning.
+- Documentation updated: Communication failure and retry guidance.
+- Completion status: Complete.

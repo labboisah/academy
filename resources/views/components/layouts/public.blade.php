@@ -11,6 +11,7 @@
 <body class="min-h-screen bg-brand-paper text-brand-ink antialiased">
     <a href="#main-content" class="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-white focus:px-4 focus:py-3 focus:font-bold focus:text-brand-navy focus:shadow-lg">Skip to main content</a>
     @php($showWorkspaceSidebar = auth()->check() && ! request()->routeIs('home'))
+    @php($hideWorkspaceSidebar = request()->routeIs('verification.notice'))
     @if ($showWorkspaceSidebar)
         @php($user = auth()->user())
         @php($isAdminStaff = $user->hasAnyRole(['Super Admin', 'Academy Admin', 'Admissions Officer', 'Registrar', 'Finance Officer']))
@@ -18,7 +19,7 @@
             x-data="{ sidebarOpen: false, desktop: window.matchMedia('(min-width: 1024px)').matches }"
             @resize.window="desktop = window.matchMedia('(min-width: 1024px)').matches; if (desktop) sidebarOpen = false"
             @keydown.escape.window="sidebarOpen = false"
-            class="min-h-screen lg:grid lg:grid-cols-[17rem_minmax(0,1fr)]"
+            class="min-h-screen {{ $hideWorkspaceSidebar ? '' : 'lg:grid lg:grid-cols-[17rem_minmax(0,1fr)]' }}"
         >
             <div
                 x-cloak
@@ -28,6 +29,7 @@
                 class="fixed inset-0 z-40 bg-slate-950/50 lg:hidden"
                 aria-hidden="true"
             ></div>
+        @unless ($hideWorkspaceSidebar)
             <aside
                 id="workspace-sidebar"
                 :class="sidebarOpen && !desktop ? 'translate-x-0' : '-translate-x-full'"
@@ -344,21 +346,24 @@
                     @endif
                 </nav>
             </aside>
+        @endunless
             <div class="min-w-0">
                 <header class="sticky top-0 z-30 border-b border-slate-200/80 bg-white/95 backdrop-blur">
                     <div class="flex items-center gap-3 px-4 py-3 sm:px-6 lg:px-8">
-                        <button
-                            type="button"
-                            @click="sidebarOpen = !sidebarOpen"
-                            :aria-expanded="sidebarOpen && !desktop"
-                            aria-expanded="false"
-                            aria-controls="workspace-sidebar"
-                            aria-label="Toggle navigation"
-                            class="inline-flex size-10 shrink-0 items-center justify-center rounded-lg border border-slate-200 text-brand-navy transition hover:bg-brand-paper focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-navy lg:hidden"
-                        >
-                            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="size-5" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h16"></path></svg>
-                            <span class="sr-only">Toggle workspace navigation</span>
-                        </button>
+                        @unless ($hideWorkspaceSidebar)
+                            <button
+                                type="button"
+                                @click="sidebarOpen = !sidebarOpen"
+                                :aria-expanded="sidebarOpen && !desktop"
+                                aria-expanded="false"
+                                aria-controls="workspace-sidebar"
+                                aria-label="Toggle navigation"
+                                class="inline-flex size-10 shrink-0 items-center justify-center rounded-lg border border-slate-200 text-brand-navy transition hover:bg-brand-paper focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-navy lg:hidden"
+                            >
+                                <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="size-5" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h16"></path></svg>
+                                <span class="sr-only">Toggle workspace navigation</span>
+                            </button>
+                        @endunless
                         <span class="truncate text-sm font-semibold text-brand-navy">{{ config('academy.name') }}</span>
                         <form method="POST" action="{{ route('logout') }}" class="ml-auto">
                             @csrf

@@ -27,6 +27,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Storage;
+use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
 
 Route::view('/', 'public.home')->name('home');
 Route::view('/programmes', 'public.programmes')->name('programmes.index');
@@ -68,8 +69,24 @@ Route::middleware('auth')->group(function () {
 
         return redirect()->route('admissions.apply');
     })->middleware('signed')->name('verification.verify');
-    Route::post('/email/verification-notification', function () {
-        request()->user()->sendEmailVerificationNotification();
+    Route::post('/email/verification-notification', function (Request $request) {
+        try {
+            $request->user()->sendEmailVerificationNotification();
+        } catch (TransportExceptionInterface) {
+            $message = 'A temporary network or mail-service issue prevented the verification email from being sent. Check your connection and try again.';
+
+            if ($request->expectsJson()) {
+                return response()->json(['message' => $message], 503);
+            }
+
+            return back()->with('status', 'verification-link-failed');
+        }
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'message' => 'A new verification link has been sent to your email address.',
+            ]);
+        }
 
         return back()->with('status', 'verification-link-sent');
     })->middleware('throttle:6,1')->name('verification.send');

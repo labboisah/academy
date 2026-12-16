@@ -22,6 +22,11 @@ delivery stores the exception class rather than provider exception text.
 Authorized communication managers can retry failed email deliveries; retry
 clears the previous error and attempt count.
 
+Verification-email resends return custom feedback for mail transport failures.
+The resend form also detects offline, interrupted, and timed-out browser
+requests; after an uncertain timeout, candidates are advised to check their
+inbox before resending.
+
 SMS delivery uses the BulkSMS Nigeria API through the `SmsProvider` contract.
 Set `BULKSMS_NIGERIA_API_TOKEN` and `BULKSMS_NIGERIA_SENDER_ID` in the
 environment; the API base URL and gateway have documented defaults in
@@ -34,7 +39,9 @@ normalizes and deduplicates recipients, then dispatches one encrypted job per
 recipient on the `sms` queue after the surrounding database transaction
 commits. SMS jobs make one attempt because a timeout can happen after the
 provider has accepted a billable request; reconcile failures before manually
-resending to avoid accidental duplicates.
+resending to avoid accidental duplicates. Connection failures surface as a
+safe, actionable `SmsProviderException` without exposing provider response
+text or credentials.
 
 Run a Laravel queue worker for asynchronous email and SMS delivery in deployed
 environments, for example `php artisan queue:work --queue=sms,default`. A
