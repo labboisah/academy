@@ -27,6 +27,8 @@
                     @if ($section === 'programmes')
                         <flux:table.column>Name / Code</flux:table.column>
                         <flux:table.column>Family</flux:table.column>
+                        <flux:table.column>Skills mode</flux:table.column>
+                        <flux:table.column>Tuition</flux:table.column>
                         <flux:table.column>Duration</flux:table.column>
                         <flux:table.column>Status</flux:table.column>
                     @elseif ($section === 'courses')
@@ -36,7 +38,12 @@
                     @elseif ($section === 'modules')
                         <flux:table.column>Module</flux:table.column>
                         <flux:table.column>Course</flux:table.column>
-                        <flux:table.column>Tuition</flux:table.column>
+                        <flux:table.column>Status</flux:table.column>
+                    @elseif ($section === 'skills')
+                        <flux:table.column>Skill</flux:table.column>
+                        <flux:table.column>Programme</flux:table.column>
+                        <flux:table.column>Fee</flux:table.column>
+                        <flux:table.column>Duration</flux:table.column>
                         <flux:table.column>Status</flux:table.column>
                     @elseif ($section === 'batches')
                         <flux:table.column>Batch</flux:table.column>
@@ -79,6 +86,8 @@
                                     <span class="block text-xs font-normal text-slate-500">{{ $record->code }}</span>
                                 </flux:table.cell>
                                 <flux:table.cell>{{ $record->family?->name ?? 'Unassigned' }}</flux:table.cell>
+                                <flux:table.cell>{{ $record->skills_mode === 'specific' ? 'Specific Skills' : 'General Skills' }}</flux:table.cell>
+                                <flux:table.cell>{{ $record->skills_mode === 'general' && $record->fee_amount !== null ? $record->fee_currency.' '.$record->fee_amount : 'Set by skills' }}</flux:table.cell>
                                 <flux:table.cell>{{ $record->duration_months ? $record->duration_months.' months' : 'Not set' }}</flux:table.cell>
                                 <flux:table.cell><flux:badge size="sm">{{ ucfirst($record->status) }}</flux:badge></flux:table.cell>
                             @elseif ($section === 'courses')
@@ -94,7 +103,15 @@
                                     <span class="block text-xs font-normal text-slate-500">Order {{ $record->sort_order }}</span>
                                 </flux:table.cell>
                                 <flux:table.cell>{{ $record->course->name }}</flux:table.cell>
-                                <flux:table.cell>{{ $record->tuition_fee === null ? 'Not set' : 'NGN '.$record->tuition_fee }}</flux:table.cell>
+                                <flux:table.cell><flux:badge size="sm">{{ ucfirst($record->status) }}</flux:badge></flux:table.cell>
+                            @elseif ($section === 'skills')
+                                <flux:table.cell variant="strong">
+                                    {{ $record->name }}
+                                    <span class="block text-xs font-normal text-slate-500">{{ $record->description ?: 'No description' }}</span>
+                                </flux:table.cell>
+                                <flux:table.cell>{{ $record->programme->name }}</flux:table.cell>
+                                <flux:table.cell>{{ $record->programme->fee_currency }} {{ $record->fee_amount }}</flux:table.cell>
+                                <flux:table.cell>{{ $record->duration_weeks > 0 ? $record->duration_weeks.' weeks' : 'Not configured' }}</flux:table.cell>
                                 <flux:table.cell><flux:badge size="sm">{{ ucfirst($record->status) }}</flux:badge></flux:table.cell>
                             @elseif ($section === 'batches')
                                 <flux:table.cell variant="strong">
@@ -184,7 +201,13 @@
                 <flux:textarea wire:model="programme.summary" label="Summary" rows="3" maxlength="5000" />
                 <div class="grid gap-4 sm:grid-cols-2">
                     <flux:input wire:model="programme.duration_months" type="number" label="Duration (months)" min="1" max="120" />
-                    <flux:input wire:model="programme.fee_amount" type="number" label="Tuition fee (optional)" min="0" step="0.01" />
+                    <flux:select wire:model.live="programme.skills_mode" label="Skills mode">
+                        <flux:select.option value="general">General Skills</flux:select.option>
+                        <flux:select.option value="specific">Specific Skills</flux:select.option>
+                    </flux:select>
+                    @if (($programme['skills_mode'] ?? 'general') === 'general')
+                        <flux:input wire:model="programme.fee_amount" type="number" label="General Skills tuition fee" min="0" step="0.01" />
+                    @endif
                     <flux:input wire:model="programme.fee_currency" label="Fee currency" maxlength="3" />
                     <flux:select wire:model="programme.status" label="Status">
                         <flux:select.option value="active">Active</flux:select.option>
@@ -200,6 +223,7 @@
                 <flux:error name="programme.duration_months" />
                 <flux:error name="programme.fee_amount" />
                 <flux:error name="programme.fee_currency" />
+                <flux:error name="programme.skills_mode" />
                 <flux:error name="programme.status" />
             @elseif ($section === 'courses')
                 <flux:input wire:model="course.name" label="Course name" maxlength="255" />
@@ -223,10 +247,7 @@
                 </flux:select>
                 <flux:input wire:model="module.title" label="Module title" maxlength="255" />
                 <flux:textarea wire:model="module.description" label="Description" rows="3" maxlength="2000" />
-                <div class="grid gap-4 sm:grid-cols-2">
-                    <flux:input wire:model="module.sort_order" type="number" label="Display order" min="1" max="999" />
-                    <flux:input wire:model="module.tuition_fee" type="number" label="Tuition fee" min="0" step="0.01" />
-                </div>
+                <flux:input wire:model="module.sort_order" type="number" label="Display order" min="1" max="999" />
                 <flux:select wire:model="module.status" label="Status">
                     <flux:select.option value="active">Active</flux:select.option>
                     <flux:select.option value="draft">Draft</flux:select.option>
@@ -236,8 +257,30 @@
                 <flux:error name="module.title" />
                 <flux:error name="module.description" />
                 <flux:error name="module.sort_order" />
-                <flux:error name="module.tuition_fee" />
                 <flux:error name="module.status" />
+            @elseif ($section === 'skills')
+                <flux:select wire:model="skill.admission_programme_id" label="Programme" placeholder="Select a programme">
+                    @foreach ($programmes as $programme)
+                        <flux:select.option :value="$programme->id" :wire:key="'skill-programme-'.$programme->id">{{ $programme->name }}</flux:select.option>
+                    @endforeach
+                </flux:select>
+                <flux:input wire:model="skill.name" label="Skill name" maxlength="255" />
+                <flux:textarea wire:model="skill.description" label="Description" rows="3" maxlength="2000" />
+                <div class="grid gap-4 sm:grid-cols-3">
+                    <flux:input wire:model="skill.fee_amount" type="number" label="Skill fee" min="0" step="0.01" />
+                    <flux:input wire:model="skill.duration_weeks" type="number" label="Training duration (weeks)" min="1" step="1" />
+                    <flux:select wire:model="skill.status" label="Status">
+                        <flux:select.option value="active">Active</flux:select.option>
+                        <flux:select.option value="inactive">Inactive</flux:select.option>
+                        <flux:select.option value="archived">Archived</flux:select.option>
+                    </flux:select>
+                </div>
+                <flux:error name="skill.admission_programme_id" />
+                <flux:error name="skill.name" />
+                <flux:error name="skill.description" />
+                <flux:error name="skill.fee_amount" />
+                <flux:error name="skill.duration_weeks" />
+                <flux:error name="skill.status" />
             @elseif ($section === 'batches')
                 <flux:select wire:model="batch.admission_programme_id" label="Programme" placeholder="Select a programme">
                     @foreach ($programmes as $programme)

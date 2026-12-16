@@ -15,7 +15,8 @@ class Application extends Model
         'admission_programme_id', 'academic_session_id', 'reference', 'status',
         'status_reason', 'application_fee', 'fee_currency', 'personal_information',
         'contact_information', 'education_background', 'experience_interest_outcome',
-        'guardian_information', 'module_selection_mode', 'tuition_total',
+        'guardian_information', 'module_selection_mode', 'skill_selection_mode',
+        'tuition_total', 'tuition_currency', 'training_duration_weeks',
         'student_consent', 'guardian_consent', 'consent_version', 'consented_at',
         'paid_at', 'submitted_at', 'reviewed_at', 'reviewed_by', 'approved_at',
         'rejected_at',
@@ -37,6 +38,7 @@ class Application extends Model
             'guardian_information' => 'array',
             'application_fee' => 'decimal:2',
             'tuition_total' => 'decimal:2',
+            'training_duration_weeks' => 'integer',
             'student_consent' => 'boolean',
             'guardian_consent' => 'boolean',
         ];
@@ -81,6 +83,13 @@ class Application extends Model
     {
         return $this->belongsToMany(CourseModule::class, 'application_modules')
             ->withPivot('tuition_amount')
+            ->withTimestamps();
+    }
+
+    public function skills(): BelongsToMany
+    {
+        return $this->belongsToMany(ProgrammeSkill::class, 'application_skills')
+            ->withPivot('fee_amount', 'duration_weeks')
             ->withTimestamps();
     }
 

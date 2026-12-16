@@ -31,22 +31,41 @@
         <strong>Application fee:</strong> {{ $application->fee_currency }} {{ $application->application_fee }} (verified)
     </div>
 
-    <h2>Selected modules and tuition</h2>
-    <table>
-        <thead><tr><th>Course</th><th>Module</th><th>Tuition</th></tr></thead>
-        <tbody>
-            @forelse ($application->modules as $module)
-                <tr>
-                    <td>{{ $module->course->name }}</td>
-                    <td>{{ $module->title }}</td>
-                    <td>{{ $application->fee_currency }} {{ $module->pivot->tuition_amount }}</td>
-                </tr>
-            @empty
-                <tr><td colspan="3">No modules selected.</td></tr>
-            @endforelse
-        </tbody>
-    </table>
-    <p><strong>Selected-module tuition total:</strong> {{ $application->fee_currency }} {{ $application->tuition_total }}</p>
+    @if ($application->skills->isNotEmpty())
+        <h2>Selected skills and programme tuition</h2>
+        <table>
+            <thead><tr><th>Skill</th><th>Fee</th><th>Duration</th></tr></thead>
+            <tbody>
+                @foreach ($application->skills as $skill)
+                    <tr>
+                        <td>{{ $skill->name }}</td>
+                        <td>{{ $application->tuition_currency ?? $application->fee_currency }} {{ $skill->pivot->fee_amount }}</td>
+                        <td>{{ $skill->pivot->duration_weeks !== null ? $skill->pivot->duration_weeks.' weeks' : 'Not recorded' }}</td>
+                    </tr>
+                @endforeach
+            </tbody>
+        </table>
+        <p><strong>Selected-skills tuition total:</strong> {{ $application->tuition_currency ?? $application->fee_currency }} {{ $application->tuition_total }}</p>
+        <p><strong>Selected-skills training duration:</strong> {{ $application->training_duration_weeks !== null ? $application->training_duration_weeks.' weeks' : 'Not recorded' }}</p>
+    @elseif ($application->modules->isNotEmpty())
+        <h2>Previously selected modules and tuition</h2>
+        <table>
+            <thead><tr><th>Course</th><th>Module</th><th>Tuition</th></tr></thead>
+            <tbody>
+                @foreach ($application->modules as $module)
+                    <tr>
+                        <td>{{ $module->course->name }}</td>
+                        <td>{{ $module->title }}</td>
+                        <td>{{ $application->fee_currency }} {{ $module->pivot->tuition_amount }}</td>
+                    </tr>
+                @endforeach
+            </tbody>
+        </table>
+        <p><strong>Previously selected-module tuition total:</strong> {{ $application->fee_currency }} {{ $application->tuition_total }}</p>
+    @else
+        <h2>Programme tuition</h2>
+        <p><strong>General Skills tuition total:</strong> {{ $application->tuition_currency ?? $application->fee_currency }} {{ $application->tuition_total }}</p>
+    @endif
 
     <h2>Contact</h2>
     <p>{{ data_get($application->contact_information, 'phone') }} · {{ data_get($application->contact_information, 'address') }}</p>

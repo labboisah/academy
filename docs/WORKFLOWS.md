@@ -10,11 +10,16 @@
    until server-side transaction verification confirms the exact reference,
    amount, and currency.
 4. The candidate completes the personal, contact, education,
-   experience/interests/outcomes, module selection, document, guardian, and
+   experience/interests/outcomes, skills selection when required, document, guardian, and
    consent sections. Drafts can be saved and resumed.
-5. Course modules are either all selected or custom selected. The applicable
-   module tuition is calculated using decimal amounts and snapshotted when
-   the application is submitted.
+5. General Skills programmes use the tuition amount configured on the
+   programme. Specific Skills programmes allow all active programme skills or
+   a custom selection; selected skill fees are summed using decimal amounts
+   and snapshotted when the application is submitted. Each selected skill's
+   training duration is configured in weeks; the selected durations are summed
+   and snapshotted on the application. Submission is blocked until every
+   selected skill has a configured duration. General Skills duration behavior
+   is unchanged.
 6. Required documents are kept on the `private` disk. Minor applicants must
    provide guardian details and guardian consent.
 7. Submission records the candidate's consent and a unique application
@@ -29,9 +34,12 @@
 Status transitions require reasons for approval/rejection. Applicant
 documents require `admissions.documents.download` and are never publicly
 linked. Application status, forms, and acknowledgement downloads are
-authenticated and scoped to the owning account. Family application fees and
-module tuition must be configured by an authorized administrator before
-checkout and submission can complete.
+authenticated and scoped to the owning account. Family application fees must
+be configured before checkout. General Skills tuition or the selected
+Specific Skills fees must be configured before submission can complete. Specific Skills durations must
+also be configured for each selected skill before submission.
+Historical module selections remain available for previously submitted
+applications.
 
 ## Academy administration
 

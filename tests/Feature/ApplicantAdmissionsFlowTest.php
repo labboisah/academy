@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Domain\Admissions\Actions\SaveApplication;
 use App\Domain\Admissions\Actions\StartApplication;
 use App\Domain\Finance\Actions\GenerateApplicationInvoice;
 use App\Livewire\Public\ApplicationForm;
@@ -12,12 +13,13 @@ use App\Models\Application;
 use App\Models\Course;
 use App\Models\CourseModule;
 use App\Models\Payment;
-use App\Models\ProgrammeCourse;
 use App\Models\ProgrammeFamily;
+use App\Models\ProgrammeSkill;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -367,6 +369,17 @@ class ApplicantAdmissionsFlowTest extends TestCase
         [$family, $programme, $session] = $this->applicationSetup();
         $application = $this->makeApplicationDraft($user, $family, $programme, $session);
         $application->update(['status' => 'In Progress', 'paid_at' => now()]);
+        $legacyCourse = Course::query()->create([
+            'name' => 'Legacy Course',
+            'code' => 'LEGACY-COURSE',
+            'status' => 'active',
+        ]);
+        $legacyModule = CourseModule::query()->create([
+            'course_id' => $legacyCourse->id,
+            'title' => 'Legacy Module',
+            'status' => 'active',
+        ]);
+        $application->modules()->attach($legacyModule->id, ['tuition_amount' => '500.00']);
 
         $this->actingAs($user);
         Livewire::test(ApplicationForm::class, ['applicationId' => $application->id])
@@ -379,44 +392,36 @@ class ApplicantAdmissionsFlowTest extends TestCase
 
         $this->assertSame('Ada', $application->refresh()->personal_information['first_name']);
         $this->assertNull($application->applicant_profile_id);
+        $this->assertDatabaseCount('application_modules', 0);
     }
 
-    public function test_submitting_custom_modules_snapshots_only_the_selected_tuition_and_private_documents(): void
+    public function test_submitting_custom_skills_snapshots_only_the_selected_fee_and_private_documents(): void
     {
         Storage::fake('private');
         $user = User::factory()->create(['status' => 'active']);
         [$family, $programme, $session] = $this->applicationSetup();
+        $programme->update(['skills_mode' => 'specific']);
         $application = $this->makeApplicationDraft($user, $family, $programme, $session);
         $application->update(['status' => 'In Progress', 'paid_at' => now()]);
 
-        $course = Course::query()->create([
-            'name' => 'Web Development',
-            'code' => 'WEB-APP',
-            'status' => 'active',
-        ]);
-        ProgrammeCourse::query()->create([
+        $selectedSkill = ProgrammeSkill::query()->create([
             'admission_programme_id' => $programme->id,
-            'course_id' => $course->id,
-            'sequence' => 1,
-            'is_mandatory' => true,
-        ]);
-        $selectedModule = CourseModule::query()->create([
-            'course_id' => $course->id,
-            'title' => 'HTML and CSS',
-            'sort_order' => 1,
+            'name' => 'HTML and CSS',
+            'fee_amount' => '125.50',
+            'duration_weeks' => 7,
             'status' => 'active',
-            'tuition_fee' => '125.50',
         ]);
-        CourseModule::query()->create([
-            'course_id' => $course->id,
-            'title' => 'JavaScript',
-            'sort_order' => 2,
+        $unselectedSkill = ProgrammeSkill::query()->create([
+            'admission_programme_id' => $programme->id,
+            'name' => 'JavaScript',
+            'fee_amount' => '300.00',
+            'duration_weeks' => 4,
             'status' => 'active',
-            'tuition_fee' => '300.00',
         ]);
 
         $this->actingAs($user);
         Livewire::test(ApplicationForm::class, ['applicationId' => $application->id])
+            ->set('currentStep', 5)
             ->set('personal.first_name', 'Ada')
             ->set('personal.middle_name', '')
             ->set('personal.last_name', 'Lovelace')
@@ -439,8 +444,9 @@ class ApplicantAdmissionsFlowTest extends TestCase
             ->set('guardian.relationship', 'Parent')
             ->set('guardian.phone', '08000000001')
             ->set('guardianConsent', true)
-            ->set('moduleSelectionMode', 'custom')
-            ->set('selectedModuleIds', [$selectedModule->id])
+            ->set('skillSelectionMode', 'custom')
+            ->set('selectedSkillIds', [$selectedSkill->id])
+            ->assertSee('7 weeks')
             ->set('studentConsent', true)
             ->set('photo', UploadedFile::fake()->image('photo.png'))
             ->set('ninDocument', UploadedFile::fake()->create('nin.pdf', 100, 'application/pdf'))
@@ -458,10 +464,30 @@ class ApplicantAdmissionsFlowTest extends TestCase
         $this->assertTrue($application->guardian_consent);
         $this->assertSame('Grace Lovelace', $application->guardian_information['name']);
         $this->assertNotNull($application->consented_at);
-        $this->assertDatabaseHas('application_modules', [
+        $this->assertSame('NGN', $application->tuition_currency);
+        $this->assertSame(7, $application->training_duration_weeks);
+        $this->assertDatabaseHas('application_skills', [
             'application_id' => $application->id,
-            'course_module_id' => $selectedModule->id,
-            'tuition_amount' => '125.50',
+            'programme_skill_id' => $selectedSkill->id,
+            'fee_amount' => '125.50',
+            'duration_weeks' => 7,
+        ]);
+        $acknowledgement = view('admissions.acknowledgement', [
+            'application' => $application->load(['family', 'programme', 'session', 'skills']),
+        ])->render();
+        $this->assertStringContainsString('HTML and CSS', $acknowledgement);
+        $this->assertStringContainsString('125.50', $acknowledgement);
+        $this->assertStringContainsString('7 weeks', $acknowledgement);
+        $this->assertDatabaseMissing('application_skills', [
+            'application_id' => $application->id,
+            'programme_skill_id' => $unselectedSkill->id,
+        ]);
+        $selectedSkill->update(['fee_amount' => '500.00', 'duration_weeks' => 10]);
+        $this->assertDatabaseHas('application_skills', [
+            'application_id' => $application->id,
+            'programme_skill_id' => $selectedSkill->id,
+            'fee_amount' => '125.50',
+            'duration_weeks' => 7,
         ]);
         $this->assertDatabaseCount('application_documents', 4);
 
@@ -469,6 +495,166 @@ class ApplicantAdmissionsFlowTest extends TestCase
             $this->assertSame('private', $document->disk);
             Storage::disk('private')->assertExists($document->path);
         }
+    }
+
+    public function test_general_skills_application_uses_programme_tuition_without_a_skills_step(): void
+    {
+        $user = User::factory()->create(['status' => 'active']);
+        [$family, $programme, $session] = $this->applicationSetup();
+        $programme->update([
+            'skills_mode' => 'general',
+            'fee_amount' => '18000.00',
+            'fee_currency' => 'USD',
+        ]);
+        $application = $this->makeApplicationDraft($user, $family, $programme, $session);
+        $application->update(['status' => 'In Progress', 'paid_at' => now()]);
+
+        $this->actingAs($user);
+        Livewire::test(ApplicationForm::class, ['applicationId' => $application->id])
+            ->assertDontSee('Skills selection and programme tuition')
+            ->call('saveDraft')
+            ->assertHasNoErrors()
+            ->set('currentStep', 4)
+            ->call('nextStep')
+            ->assertSet('currentStep', 6)
+            ->call('previousStep')
+            ->assertSet('currentStep', 4);
+
+        $this->assertSame('18000.00', $application->refresh()->tuition_total);
+        $this->assertSame('USD', $application->tuition_currency);
+        $this->assertNull($application->training_duration_weeks);
+        $this->assertDatabaseCount('application_skills', 0);
+        $this->assertDatabaseCount('application_modules', 0);
+    }
+
+    public function test_specific_skills_all_selection_sums_every_active_skill(): void
+    {
+        $user = User::factory()->create(['status' => 'active']);
+        [$family, $programme, $session] = $this->applicationSetup();
+        $programme->update(['skills_mode' => 'specific']);
+        $application = $this->makeApplicationDraft($user, $family, $programme, $session);
+        $application->update(['status' => 'In Progress', 'paid_at' => now()]);
+        ProgrammeSkill::query()->create([
+            'admission_programme_id' => $programme->id,
+            'name' => 'Skill One',
+            'fee_amount' => '10.25',
+            'duration_weeks' => 6,
+            'status' => 'active',
+        ]);
+        ProgrammeSkill::query()->create([
+            'admission_programme_id' => $programme->id,
+            'name' => 'Skill Two',
+            'fee_amount' => '30.75',
+            'duration_weeks' => 8,
+            'status' => 'active',
+        ]);
+
+        $this->actingAs($user);
+        Livewire::test(ApplicationForm::class, ['applicationId' => $application->id])
+            ->call('saveDraft')
+            ->assertHasNoErrors();
+
+        $this->assertSame('41.00', $application->refresh()->tuition_total);
+        $this->assertSame(14, $application->training_duration_weeks);
+        $this->assertDatabaseCount('application_skills', 2);
+        $this->assertDatabaseHas('application_skills', [
+            'application_id' => $application->id,
+            'duration_weeks' => 6,
+        ]);
+    }
+
+    public function test_specific_skills_submission_requires_a_duration_for_every_selected_skill(): void
+    {
+        $user = User::factory()->create(['status' => 'active']);
+        [$family, $programme, $session] = $this->applicationSetup();
+        $programme->update(['skills_mode' => 'specific']);
+        $application = $this->makeApplicationDraft($user, $family, $programme, $session);
+        $application->update(['status' => 'In Progress', 'paid_at' => now()]);
+        $skill = ProgrammeSkill::query()->create([
+            'admission_programme_id' => $programme->id,
+            'name' => 'Duration pending',
+            'fee_amount' => '10.25',
+            'duration_weeks' => null,
+            'status' => 'active',
+        ]);
+
+        try {
+            app(SaveApplication::class)->execute($user, $application, [
+                'skill_selection_mode' => 'custom',
+                'selected_skill_ids' => [$skill->id],
+            ], [], true);
+            $this->fail('Submission without a configured skill duration should be rejected.');
+        } catch (ValidationException $exception) {
+            $this->assertSame(
+                ['Configure a training duration for every selected skill before submission.'],
+                $exception->errors()['selectedSkillIds'],
+            );
+        }
+
+        $this->assertSame('In Progress', $application->refresh()->status);
+        $this->assertDatabaseCount('application_skills', 0);
+    }
+
+    public function test_specific_skills_application_requires_a_selection_before_submission(): void
+    {
+        $user = User::factory()->create(['status' => 'active']);
+        [$family, $programme, $session] = $this->applicationSetup();
+        $programme->update(['skills_mode' => 'specific']);
+        $application = $this->makeApplicationDraft($user, $family, $programme, $session);
+        $application->update(['status' => 'In Progress', 'paid_at' => now()]);
+        ProgrammeSkill::query()->create([
+            'admission_programme_id' => $programme->id,
+            'name' => 'Skill One',
+            'fee_amount' => '10.25',
+            'status' => 'active',
+        ]);
+
+        try {
+            app(SaveApplication::class)->execute($user, $application, [
+                'skill_selection_mode' => 'custom',
+                'selected_skill_ids' => [],
+            ], [], true);
+            $this->fail('Submission without a selected skill should be rejected.');
+        } catch (ValidationException $exception) {
+            $this->assertSame(
+                ['Select at least one skill or choose all skills.'],
+                $exception->errors()['selectedSkillIds'],
+            );
+        }
+
+        $this->assertSame('In Progress', $application->refresh()->status);
+        $this->assertDatabaseCount('application_skills', 0);
+    }
+
+    public function test_specific_skills_application_rejects_a_skill_from_another_programme(): void
+    {
+        $user = User::factory()->create(['status' => 'active']);
+        [$family, $programme, $session] = $this->applicationSetup();
+        $programme->update(['skills_mode' => 'specific']);
+        $otherProgramme = AdmissionProgramme::query()->create([
+            'name' => 'Other Programme',
+            'code' => 'OTHER-PROGRAMME',
+            'programme_family_id' => $family->id,
+            'status' => 'active',
+        ]);
+        $foreignSkill = ProgrammeSkill::query()->create([
+            'admission_programme_id' => $otherProgramme->id,
+            'name' => 'Foreign skill',
+            'fee_amount' => '500.00',
+            'status' => 'active',
+        ]);
+        $application = $this->makeApplicationDraft($user, $family, $programme, $session);
+        $application->update(['status' => 'In Progress', 'paid_at' => now()]);
+
+        $this->actingAs($user);
+        Livewire::test(ApplicationForm::class, ['applicationId' => $application->id])
+            ->set('skillSelectionMode', 'custom')
+            ->set('selectedSkillIds', [$foreignSkill->id])
+            ->call('saveDraft')
+            ->assertHasErrors('selectedSkillIds');
+
+        $this->assertDatabaseCount('application_skills', 0);
+        $this->assertNull($application->refresh()->tuition_total);
     }
 
     public function test_submitted_candidate_can_download_acknowledgement_but_another_account_cannot(): void

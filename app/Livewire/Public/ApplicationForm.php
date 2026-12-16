@@ -8,8 +8,8 @@ use App\Domain\Finance\Actions\GenerateApplicationInvoice;
 use App\Models\AcademicSession;
 use App\Models\ApplicantProfile;
 use App\Models\Application;
-use App\Models\CourseModule;
 use App\Models\ProgrammeFamily;
+use App\Models\ProgrammeSkill;
 use App\Support\NigeriaLocations;
 use Brick\Math\BigDecimal;
 use Illuminate\Database\Eloquent\Collection;
@@ -45,7 +45,7 @@ class ApplicationForm extends Component
         2 => 'Contact information',
         3 => 'Education background',
         4 => 'Experience, interests and expected outcome',
-        5 => 'Programme modules',
+        5 => 'Skills selection',
         6 => 'Document uploads',
         7 => 'Guardian information',
         8 => 'Consent',
@@ -88,10 +88,10 @@ class ApplicationForm extends Component
         'email' => '',
     ];
 
-    public string $moduleSelectionMode = 'all';
+    public string $skillSelectionMode = 'all';
 
     /** @var array<int, int|string> */
-    public array $selectedModuleIds = [];
+    public array $selectedSkillIds = [];
 
     public bool $studentConsent = false;
 
@@ -138,8 +138,8 @@ class ApplicationForm extends Component
         $this->education = array_merge($this->education, $application->education_background ?? []);
         $this->experience = array_merge($this->experience, $application->experience_interest_outcome ?? []);
         $this->guardian = array_merge($this->guardian, $application->guardian_information ?? []);
-        $this->moduleSelectionMode = $application->module_selection_mode ?? 'all';
-        $this->selectedModuleIds = $application->modules()->pluck('course_modules.id')->all();
+        $this->skillSelectionMode = $application->skill_selection_mode ?? 'all';
+        $this->selectedSkillIds = $application->skills()->pluck('programme_skills.id')->all();
         $this->studentConsent = $application->student_consent;
         $this->guardianConsent = $application->guardian_consent;
     }
@@ -262,6 +262,10 @@ class ApplicationForm extends Component
     {
         if ($this->currentStep > 1) {
             $this->currentStep--;
+
+            if ($this->currentStep === 5 && ! $this->isSpecificSkillsApplication()) {
+                $this->currentStep--;
+            }
         }
     }
 
@@ -278,6 +282,10 @@ class ApplicationForm extends Component
 
         if ($this->currentStep < count($this->sectionTitles)) {
             $this->currentStep++;
+
+            if ($this->currentStep === 5 && ! $this->isSpecificSkillsApplication()) {
+                $this->currentStep++;
+            }
         }
     }
 
@@ -323,23 +331,38 @@ class ApplicationForm extends Component
             ->get();
 
         $application = $this->applicationId ? $this->ownedApplication() : null;
-        $modules = $application
-            ? $this->availableModules($application)
+        $isSpecificSkills = $application?->programme->skills_mode === 'specific';
+        $skills = $isSpecificSkills
+            ? $this->availableSkills($application)
             : collect();
-        $selectedModules = $this->moduleSelectionMode === 'all'
-            ? $modules
-            : $modules->whereIn('id', array_map('intval', $this->selectedModuleIds));
-        $tuitionTotal = BigDecimal::zero();
-        $hasUnpricedModule = $selectedModules->isEmpty();
+        $selectedSkills = $this->skillSelectionMode === 'all'
+            ? $skills
+            : $skills->whereIn('id', array_map('intval', $this->selectedSkillIds));
+        $tuitionTotal = null;
+        $trainingDurationWeeks = null;
+        $hasUnconfiguredSkillDuration = false;
 
-        foreach ($selectedModules as $module) {
-            if ($module->tuition_fee === null) {
-                $hasUnpricedModule = true;
-                break;
+        if ($application && $isSpecificSkills && $selectedSkills->isNotEmpty()) {
+            $tuitionTotal = BigDecimal::zero();
+            foreach ($selectedSkills as $skill) {
+                $tuitionTotal = $tuitionTotal->plus((string) $skill->fee_amount);
             }
+            $tuitionTotal = $tuitionTotal->toScale(2)->__toString();
+            $hasUnconfiguredSkillDuration = $selectedSkills->contains(fn ($skill) => $skill->duration_weeks === null || $skill->duration_weeks < 1);
 
-            $tuitionTotal = $tuitionTotal->plus((string) $module->tuition_fee);
+            if (! $hasUnconfiguredSkillDuration) {
+                $trainingDurationWeeks = (int) $selectedSkills->sum('duration_weeks');
+            }
+        } elseif ($application && ! $isSpecificSkills && $application->programme->fee_amount !== null) {
+            $tuitionTotal = (string) $application->programme->fee_amount;
         }
+
+        $displaySectionTitles = $isSpecificSkills
+            ? array_values($this->sectionTitles)
+            : array_values(array_diff_key($this->sectionTitles, [5 => true]));
+        $displayStep = ! $isSpecificSkills && $this->currentStep > 5
+            ? $this->currentStep - 1
+            : $this->currentStep;
 
         return view('livewire.public.application-form', [
             'families' => $families,
@@ -352,8 +375,15 @@ class ApplicationForm extends Component
                 ->get(),
             'nigeriaStates' => array_keys(NigeriaLocations::states()),
             'nigeriaLgas' => NigeriaLocations::lgas((string) ($this->contact['state'] ?? '')),
-            'modules' => $modules,
-            'tuitionTotal' => $hasUnpricedModule ? null : $tuitionTotal->toScale(2)->__toString(),
+            'skills' => $skills,
+            'selectedSkills' => $selectedSkills,
+            'isSpecificSkills' => $isSpecificSkills,
+            'tuitionTotal' => $tuitionTotal,
+            'trainingDurationWeeks' => $trainingDurationWeeks,
+            'hasUnconfiguredSkillDuration' => $hasUnconfiguredSkillDuration,
+            'displaySectionTitles' => $displaySectionTitles,
+            'displayStep' => $displayStep,
+            'isLastStep' => $this->currentStep === count($this->sectionTitles),
             'application' => $application,
             'uploadedDocumentTypes' => $application
                 ? $application->documents()->pluck('document_type')->all()
@@ -405,9 +435,11 @@ class ApplicationForm extends Component
                 'experience.expected_outcome' => [$required, 'string', 'max:3000'],
             ],
             5 => [
-                'moduleSelectionMode' => [$required, Rule::in(['all', 'custom'])],
-                'selectedModuleIds' => ['array'],
-                'selectedModuleIds.*' => ['integer', 'distinct'],
+                ...($this->isSpecificSkillsApplication() ? [
+                    'skillSelectionMode' => [$required, Rule::in(['all', 'custom'])],
+                    'selectedSkillIds' => ['array'],
+                    'selectedSkillIds.*' => ['integer', 'distinct'],
+                ] : []),
             ],
             6 => [
                 'photo' => $this->uploadRules($submit, 'Photo', ['jpg', 'jpeg', 'png'], true),
@@ -435,9 +467,8 @@ class ApplicationForm extends Component
     private function applicationRules(bool $submit): array
     {
         $required = $submit ? 'required' : 'nullable';
-        $application = $this->ownedApplication();
 
-        return [
+        $rules = [
             'personal.first_name' => [$required, 'string', 'max:100'],
             'personal.middle_name' => ['nullable', 'string', 'max:100'],
             'personal.last_name' => [$required, 'string', 'max:100'],
@@ -469,9 +500,6 @@ class ApplicationForm extends Component
             'guardian.relationship' => ['nullable', 'string', 'max:100'],
             'guardian.phone' => ['nullable', 'string', 'max:30'],
             'guardian.email' => ['nullable', 'email', 'max:255'],
-            'moduleSelectionMode' => [$required, Rule::in(['all', 'custom'])],
-            'selectedModuleIds' => ['array'],
-            'selectedModuleIds.*' => ['integer', 'distinct'],
             'studentConsent' => $submit ? ['accepted'] : ['boolean'],
             'guardianConsent' => ['boolean'],
             'photo' => $this->uploadRules(
@@ -496,6 +524,14 @@ class ApplicationForm extends Component
                 allowed: ['pdf', 'jpg', 'jpeg', 'png'],
             ),
         ];
+
+        if ($this->isSpecificSkillsApplication()) {
+            $rules['skillSelectionMode'] = [$required, Rule::in(['all', 'custom'])];
+            $rules['selectedSkillIds'] = ['array'];
+            $rules['selectedSkillIds.*'] = ['integer', 'distinct'];
+        }
+
+        return $rules;
     }
 
     /**
@@ -527,17 +563,22 @@ class ApplicationForm extends Component
      */
     private function applicationData(array $validated): array
     {
-        return [
+        $data = [
             'personal_information' => $validated['personal'],
             'contact_information' => $validated['contact'],
             'education_background' => $validated['education'],
             'experience_interest_outcome' => $validated['experience'],
             'guardian_information' => $validated['guardian'],
-            'module_selection_mode' => $validated['moduleSelectionMode'],
-            'selected_module_ids' => $validated['selectedModuleIds'] ?? [],
             'student_consent' => (bool) ($validated['studentConsent'] ?? false),
             'guardian_consent' => (bool) ($validated['guardianConsent'] ?? false),
         ];
+
+        if (array_key_exists('skillSelectionMode', $validated)) {
+            $data['skill_selection_mode'] = $validated['skillSelectionMode'];
+            $data['selected_skill_ids'] = $validated['selectedSkillIds'] ?? [];
+        }
+
+        return $data;
     }
 
     /**
@@ -589,17 +630,21 @@ class ApplicationForm extends Component
     }
 
     /**
-     * @return Collection<int, CourseModule>
+     * @return Collection<int, ProgrammeSkill>
      */
-    private function availableModules(Application $application)
+    private function availableSkills(Application $application): Collection
     {
-        return CourseModule::query()
+        return ProgrammeSkill::query()
             ->where('status', 'active')
-            ->whereHas('course.programmeMappings', fn ($query) => $query
-                ->where('admission_programme_id', $application->admission_programme_id))
-            ->with('course')
-            ->orderBy('course_id')
-            ->orderBy('sort_order')
+            ->where('admission_programme_id', $application->admission_programme_id)
+            ->orderBy('name')
+            ->orderBy('id')
             ->get();
+    }
+
+    private function isSpecificSkillsApplication(): bool
+    {
+        return $this->applicationId !== null
+            && $this->ownedApplication()->programme->skills_mode === 'specific';
     }
 }

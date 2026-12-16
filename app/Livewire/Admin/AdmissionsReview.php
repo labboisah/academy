@@ -56,7 +56,7 @@ class AdmissionsReview extends Component
                 ->paginate(20),
             'selectedApplication' => $this->applicationId
                 ? Application::query()
-                    ->with(['applicant', 'programme', 'session', 'family', 'documents', 'modules.course'])
+                    ->with(['applicant', 'programme', 'session', 'family', 'documents', 'modules.course', 'skills'])
                     ->whereIn('status', ['Submitted', 'Under Review', 'Approved', 'Rejected'])
                     ->find($this->applicationId)
                 : null,

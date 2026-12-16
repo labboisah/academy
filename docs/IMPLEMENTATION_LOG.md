@@ -942,3 +942,31 @@
 - Scope completed: Added an upgrade migration that creates the permission, grants it to Super Admin, Academy Admin, and Finance Officer, and clears Spatie's permission cache. Applied the pending invoice and permission migrations to the configured local database.
 - Tests and verification: Admin finance and navigation tests passed, 17 tests and 161 assertions. Full test suite: 180/181 passed with the same unrelated stale Students certificate-link expectation. The database now confirms all three role grants.
 - Risks and dependencies: Deployments must apply migrations before invoice navigation is available.
+
+## 2026-12-16 - Programme skills and tuition pricing
+
+- Scope completed: Added General Skills and Specific Skills programme modes, programme-specific skill management, custom/all skill selection for Specific Skills applications, and decimal fee snapshots on applications. General Skills applications use the programme tuition amount. Acknowledgements and admissions review now show selected skills and preserve legacy module details.
+- Scope not changed: The first invoice remains the programme-family application fee paid before the application form opens. No tuition checkout was added. Existing course-module tuition data and submitted module snapshots remain stored for historical records; obsolete module selections on in-progress drafts are cleared when the new form is saved. Module tuition was removed from module administration.
+- Key files created/changed: `app/Models/ProgrammeSkill.php`, `database/migrations/2026_12_16_122509_add_programme_skills_to_admissions.php`, admissions and academic-catalogue Livewire components/views, acknowledgement/review views, `routes/web.php`, `tests/Feature/ApplicantAdmissionsFlowTest.php`, and `tests/Feature/AcademicCatalogTest.php`.
+- Database migrations/schema changes: Added a General Skills default mode to programmes; programme skill records and application skill/fee snapshots; application skill-selection mode and tuition currency.
+- Routes/permissions/events/jobs added: Added the Programme skills catalogue section under the existing `academics.structure.manage` permission.
+- Tests added: Programme skills CRUD and default mode; module fee field removal; custom and all-skill totals; general tuition snapshot and skipped skill step; foreign-programme skill rejection; empty selection rejection; fee snapshot immutability after catalogue price changes; and skills on acknowledgement output.
+- Commands/results: Focused admissions and academic catalogue tests passed, 24 tests and 225 assertions. Full `php artisan test --compact` passed 187 of 188 tests; the existing unrelated `LearningTest::test_student_navigation_exposes_student_pages_without_admin_links` still expects the removed Students Certificates link. `vendor\bin\pint --dirty --format agent`, `composer validate --strict`, `npm.cmd run build`, and `git diff --check` passed. Vite emitted the optional `fontaine` warning.
+- Security/privacy considerations: Skill selection is scoped to active skills belonging to the application's programme and revalidated in the server-side save action. Skills used by applications cannot be deleted or moved to another programme.
+- Documentation updated: Admissions workflow and programme-pricing decisions.
+- Known defects and limitations: No signed-in browser click-through performed. Tuition is calculated and snapshotted for the application; the existing family application-fee invoice remains the only pre-form payment.
+- Risks and dependencies: Apply the new migration before deploying this version.
+- Decision records added: Existing programmes remain General Skills by migration default; legacy module data is retained.
+- Next stage: Apply the migration, then create skills and fees for any Specific Skills programmes.
+- Completion status: Complete; one unrelated existing navigation assertion remains failing.
+
+## 2026-12-16 - Specific Skills training duration
+
+- Scope completed: Added per-skill duration configuration in weeks, summed the selected skills' durations for Specific Skills applications, and persisted both the per-skill duration snapshots and application total. The candidate form shows each duration and the selected total; acknowledgement slips and admissions review show the saved values. General Skills duration behavior is unchanged.
+- Validation and compatibility: Skill durations must be positive integers. New submissions are blocked if any selected skill is missing a valid duration. Existing skill rows and historical application snapshots remain nullable so an administrator can configure legacy skills without inventing duration data.
+- Key files created/changed: `database/migrations/2026_12_16_130820_add_training_duration_to_skills_and_applications.php`, programme-skill and application models/actions, academic catalogue and application form components/views, acknowledgement/review views, admissions and catalogue feature tests, and admissions decision/workflow documentation.
+- Tests added: Skill duration creation/editing and positive-value validation; custom selected duration totals and immutable snapshots; all-skills duration totals; missing-duration submission rejection; General Skills behavior unchanged; and candidate duration preview and acknowledgement output.
+- Commands/results: Focused admissions and academic-catalogue tests passed (25 tests, 237 assertions). The migration was applied to the configured local database. `composer validate --strict`, `vendor\bin\pint --dirty --format agent`, `npm.cmd run build`, and `git diff --check` passed. Full suite: 188 of 189 tests passed; the remaining existing unrelated `LearningTest::test_student_navigation_exposes_student_pages_without_admin_links` expects the removed Students Certificates link. Vite emitted the optional `fontaine` warning.
+- Risks and dependencies: Apply the new nullable duration migration before deployment. Configure durations for existing skills before applicants submit Specific Skills applications.
+- Decision records added: Use the sum of selected skill durations, preserve a snapshot per skill and in total, and leave General Skills behavior unchanged.
+- Completion status: Complete; one unrelated existing student-navigation assertion remains failing.

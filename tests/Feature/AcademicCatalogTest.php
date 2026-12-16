@@ -17,6 +17,7 @@ use App\Models\CourseOffering;
 use App\Models\CourseSchedule;
 use App\Models\ProgrammeCourse;
 use App\Models\ProgrammeFamily;
+use App\Models\ProgrammeSkill;
 use App\Models\User;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -56,6 +57,7 @@ class AcademicCatalogTest extends TestCase
             route('admin.academics.catalog', ['section' => 'programmes']),
             route('admin.academics.catalog', ['section' => 'courses']),
             route('admin.academics.catalog', ['section' => 'modules']),
+            route('admin.academics.catalog', ['section' => 'skills']),
             route('admin.academics.catalog', ['section' => 'batches']),
             route('admin.academics.catalog', ['section' => 'programme-courses']),
             route('admin.academics.catalog', ['section' => 'offerings']),
@@ -127,15 +129,46 @@ class AcademicCatalogTest extends TestCase
             ->assertHasNoErrors()
             ->assertSet('showForm', false);
         $programme = AdmissionProgramme::query()->where('code', 'WEB-DEV')->firstOrFail();
+        $this->assertSame('general', $programme->skills_mode);
 
         $programmeForm->call('editRecord', $programme->id)
             ->set('programme.name', 'Advanced Web Development')
+            ->set('programme.skills_mode', 'specific')
             ->call('save')
             ->assertHasNoErrors();
         $this->assertDatabaseHas('admission_programmes', [
             'id' => $programme->id,
             'name' => 'Advanced Web Development',
+            'skills_mode' => 'specific',
         ]);
+
+        $skillForm = Livewire::actingAs($admin)
+            ->test(AcademicCatalog::class, ['section' => 'skills'])
+            ->call('startCreate')
+            ->set('skill.admission_programme_id', $programme->id)
+            ->set('skill.name', 'Frontend Development')
+            ->set('skill.description', 'Build accessible web interfaces')
+            ->set('skill.fee_amount', '12000.00')
+            ->set('skill.duration_weeks', 0)
+            ->call('save')
+            ->assertHasErrors('skill.duration_weeks')
+            ->set('skill.duration_weeks', 8)
+            ->set('skill.status', 'active')
+            ->call('save')
+            ->assertHasNoErrors();
+        $skill = ProgrammeSkill::query()->where('name', 'Frontend Development')->firstOrFail();
+        $skillForm->call('editRecord', $skill->id)
+            ->set('skill.fee_amount', '15000.00')
+            ->set('skill.duration_weeks', 12)
+            ->call('save')
+            ->assertHasNoErrors();
+        $this->assertDatabaseHas('programme_skills', [
+            'id' => $skill->id,
+            'fee_amount' => '15000.00',
+            'duration_weeks' => 12,
+        ]);
+        $skillForm->call('deleteRecord', $skill->id);
+        $this->assertDatabaseMissing('programme_skills', ['id' => $skill->id]);
 
         $courseForm = Livewire::actingAs($admin)
             ->test(AcademicCatalog::class, ['section' => 'courses'])
@@ -160,16 +193,14 @@ class AcademicCatalogTest extends TestCase
             ->set('module.title', 'HTML Foundations')
             ->set('module.description', 'Markup fundamentals')
             ->set('module.sort_order', 1)
-            ->set('module.tuition_fee', '5000.00')
             ->set('module.status', 'active')
+            ->assertDontSee('Tuition fee')
             ->call('save')
             ->assertHasNoErrors();
         $module = CourseModule::query()->where('title', 'HTML Foundations')->firstOrFail();
         $moduleForm->call('editRecord', $module->id)
-            ->set('module.tuition_fee', '6000.00')
             ->call('save')
             ->assertHasNoErrors();
-        $this->assertDatabaseHas('course_modules', ['id' => $module->id, 'tuition_fee' => '6000.00']);
         $moduleForm->call('deleteRecord', $module->id);
         $this->assertDatabaseMissing('course_modules', ['id' => $module->id]);
 
@@ -359,6 +390,33 @@ class AcademicCatalogTest extends TestCase
             ->assertHasErrors('delete')
             ->assertSee('This mapping is used by an application with selected modules and cannot be deleted.');
         $this->assertDatabaseHas('programme_courses', ['id' => $mapping->id]);
+
+        $skill = ProgrammeSkill::query()->create([
+            'admission_programme_id' => $programme->id,
+            'name' => 'Web Design',
+            'fee_amount' => '1000.00',
+            'duration_weeks' => 6,
+            'status' => 'active',
+        ]);
+        $application->skills()->attach($skill->id, ['fee_amount' => '1000.00', 'duration_weeks' => 6]);
+        $otherProgramme = AdmissionProgramme::query()->create([
+            'name' => 'Other Programme',
+            'code' => 'OTHER-MAPPING',
+            'fee_currency' => 'NGN',
+            'status' => 'active',
+        ]);
+        Livewire::actingAs($admin)
+            ->test(AcademicCatalog::class, ['section' => 'skills'])
+            ->call('editRecord', $skill->id)
+            ->set('skill.admission_programme_id', $otherProgramme->id)
+            ->call('save')
+            ->assertHasErrors('skill.admission_programme_id')
+            ->assertSee('A skill selected on an application cannot be moved to another programme.');
+
+        $this->assertDatabaseHas('programme_skills', [
+            'id' => $skill->id,
+            'admission_programme_id' => $programme->id,
+        ]);
     }
 
     public function test_course_offerings_can_be_edited_and_cannot_change_identity_or_delete_with_records(): void

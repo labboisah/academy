@@ -503,7 +503,7 @@ Route::middleware(['auth', 'active', 'role:Super Admin|Academy Admin|Admissions 
     Route::get('/academics/{section}', fn (string $section) => view('admin.academics', [
         'section' => $section,
     ]))
-        ->where('section', 'programmes|courses|modules|batches|programme-courses|offerings|schedules|assessments')
+        ->where('section', 'programmes|courses|modules|skills|batches|programme-courses|offerings|schedules|assessments')
         ->middleware('permission:academics.structure.manage')
         ->name('academics.catalog');
     Route::view('/results', 'admin.results')

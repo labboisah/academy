@@ -15,6 +15,7 @@ class RenderAcknowledgement
             'programme',
             'session',
             'modules.course',
+            'skills',
             'payments',
         ]);
 

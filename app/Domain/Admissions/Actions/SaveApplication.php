@@ -5,7 +5,7 @@ namespace App\Domain\Admissions\Actions;
 use App\Models\ApplicantProfile;
 use App\Models\Application;
 use App\Models\ApplicationDocument;
-use App\Models\CourseModule;
+use App\Models\ProgrammeSkill;
 use App\Models\User;
 use Brick\Math\BigDecimal;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -45,31 +45,62 @@ class SaveApplication
                 ]);
             }
 
-            $selectedModules = $this->selectedModules($application, $data, $submit);
-            $tuitionTotal = BigDecimal::zero();
-            $moduleSnapshots = [];
+            $programme = $application->programme;
+            $tuitionTotal = null;
+            $trainingDurationWeeks = null;
+            $skillSnapshots = [];
+            $skillSelectionMode = null;
 
-            foreach ($selectedModules as $module) {
-                if ($module->tuition_fee === null) {
+            if ($programme->skills_mode === 'specific') {
+                $skillSelectionMode = $data['skill_selection_mode'] ?? null;
+                $selectedSkills = $this->selectedSkills($application, $data, $submit);
+
+                if ($selectedSkills->isEmpty()) {
                     if ($submit) {
                         throw ValidationException::withMessages([
-                            'selected_module_ids' => 'A tuition fee has not been configured for every selected module.',
+                            'selectedSkillIds' => 'Select at least one skill or choose all skills.',
+                        ]);
+                    }
+                } else {
+                    $tuitionTotal = BigDecimal::zero();
+                    $configuredDurationWeeks = 0;
+                    $allSelectedSkillsHaveDuration = true;
+
+                    foreach ($selectedSkills as $skill) {
+                        $tuitionTotal = $tuitionTotal->plus((string) $skill->fee_amount);
+                        if ($skill->duration_weeks === null || $skill->duration_weeks < 1) {
+                            $allSelectedSkillsHaveDuration = false;
+                        } else {
+                            $configuredDurationWeeks += $skill->duration_weeks;
+                        }
+
+                        $skillSnapshots[$skill->id] = [
+                            'fee_amount' => (string) $skill->fee_amount,
+                            'duration_weeks' => $skill->duration_weeks,
+                        ];
+                    }
+
+                    if ($submit && ! $allSelectedSkillsHaveDuration) {
+                        throw ValidationException::withMessages([
+                            'selectedSkillIds' => 'Configure a training duration for every selected skill before submission.',
                         ]);
                     }
 
-                    $moduleSnapshots = [];
-                    $tuitionTotal = null;
-                    break;
+                    if ($allSelectedSkillsHaveDuration) {
+                        $trainingDurationWeeks = $configuredDurationWeeks;
+                    }
                 }
-
-                $tuitionTotal = $tuitionTotal->plus((string) $module->tuition_fee);
-                $moduleSnapshots[$module->id] = [
-                    'tuition_amount' => (string) $module->tuition_fee,
-                ];
+            } elseif ($programme->fee_amount !== null) {
+                $tuitionTotal = BigDecimal::of((string) $programme->fee_amount);
+            } elseif ($submit) {
+                throw ValidationException::withMessages([
+                    'tuition_total' => 'Configure a general skills tuition fee for this programme before submission.',
+                ]);
             }
 
             $this->storeDocuments($application, $documents);
-            $application->modules()->sync($moduleSnapshots);
+            $application->modules()->sync([]);
+            $application->skills()->sync($skillSnapshots);
 
             $application->fill([
                 'personal_information' => $data['personal_information'],
@@ -77,8 +108,11 @@ class SaveApplication
                 'education_background' => $data['education_background'],
                 'experience_interest_outcome' => $data['experience_interest_outcome'],
                 'guardian_information' => $data['guardian_information'],
-                'module_selection_mode' => $data['module_selection_mode'],
+                'module_selection_mode' => null,
+                'skill_selection_mode' => $skillSelectionMode,
                 'tuition_total' => $tuitionTotal?->toScale(2)->__toString(),
+                'tuition_currency' => $programme->fee_currency,
+                'training_duration_weeks' => $trainingDurationWeeks,
             ]);
 
             if ($submit) {
@@ -114,48 +148,42 @@ class SaveApplication
 
     /**
      * @param  array<string, mixed>  $data
-     * @return Collection<int, CourseModule>
+     * @return Collection<int, ProgrammeSkill>
      */
-    private function selectedModules(Application $application, array $data, bool $submit)
+    private function selectedSkills(Application $application, array $data, bool $submit): Collection
     {
-        $availableModules = CourseModule::query()
+        $availableSkills = ProgrammeSkill::query()
             ->where('status', 'active')
-            ->whereHas('course.programmeMappings', fn ($query) => $query
-                ->where('admission_programme_id', $application->admission_programme_id))
-            ->with('course')
-            ->orderBy('course_id')
-            ->orderBy('sort_order')
+            ->where('admission_programme_id', $application->admission_programme_id)
+            ->orderBy('name')
+            ->orderBy('id')
             ->get();
 
-        if ($availableModules->isEmpty()) {
-            if ($submit) {
+        if (! in_array($data['skill_selection_mode'] ?? null, ['all', 'custom'], true)) {
+            throw ValidationException::withMessages([
+                'skillSelectionMode' => 'Choose all skills or a custom skill selection.',
+            ]);
+        }
+
+        if ($data['skill_selection_mode'] === 'all') {
+            if ($submit && $availableSkills->isEmpty()) {
                 throw ValidationException::withMessages([
-                    'selected_module_ids' => 'No active modules are configured for this programme.',
+                    'selectedSkillIds' => 'No active skills are configured for this programme.',
                 ]);
             }
 
-            return $availableModules;
+            return $availableSkills;
         }
 
-        if ($data['module_selection_mode'] === 'all') {
-            return $availableModules;
-        }
-
-        $selectedIds = array_values(array_unique(array_map('intval', $data['selected_module_ids'] ?? [])));
-        if ($submit && $selectedIds === []) {
+        $selectedIds = array_values(array_unique(array_map('intval', $data['selected_skill_ids'] ?? [])));
+        $selectedSkills = $availableSkills->whereIn('id', $selectedIds)->values();
+        if ($selectedSkills->count() !== count($selectedIds)) {
             throw ValidationException::withMessages([
-                'selected_module_ids' => 'Select at least one module or choose all modules.',
+                'selectedSkillIds' => 'One or more selected skills are not available for this programme.',
             ]);
         }
 
-        $selectedModules = $availableModules->whereIn('id', $selectedIds)->values();
-        if ($selectedModules->count() !== count($selectedIds)) {
-            throw ValidationException::withMessages([
-                'selected_module_ids' => 'One or more selected modules are not available for this programme.',
-            ]);
-        }
-
-        return $selectedModules;
+        return $selectedSkills;
     }
 
     /**

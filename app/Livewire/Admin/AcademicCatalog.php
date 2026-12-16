@@ -20,11 +20,13 @@ use App\Models\CourseSchedule;
 use App\Models\FeeStructure;
 use App\Models\ProgrammeCourse;
 use App\Models\ProgrammeFamily;
+use App\Models\ProgrammeSkill;
 use App\Models\StudentEnrolment;
 use App\Models\User;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Livewire\Component;
 
 class AcademicCatalog extends Component
@@ -33,6 +35,7 @@ class AcademicCatalog extends Component
         'programmes',
         'courses',
         'modules',
+        'skills',
         'batches',
         'programme-courses',
         'offerings',
@@ -51,6 +54,8 @@ class AcademicCatalog extends Component
     public array $course = [];
 
     public array $module = [];
+
+    public array $skill = [];
 
     public array $batch = [];
 
@@ -93,13 +98,16 @@ class AcademicCatalog extends Component
         match ($this->section) {
             'programmes' => $this->programme = AdmissionProgramme::query()
                 ->findOrFail($recordId)
-                ->only(['programme_family_id', 'name', 'code', 'summary', 'duration_months', 'fee_amount', 'fee_currency', 'status']),
+                ->only(['programme_family_id', 'name', 'code', 'summary', 'duration_months', 'fee_amount', 'fee_currency', 'skills_mode', 'status']),
             'courses' => $this->course = Course::query()
                 ->findOrFail($recordId)
                 ->only(['name', 'code', 'description', 'status']),
             'modules' => $this->module = CourseModule::query()
                 ->findOrFail($recordId)
-                ->only(['course_id', 'title', 'description', 'sort_order', 'tuition_fee', 'status']),
+                ->only(['course_id', 'title', 'description', 'sort_order', 'status']),
+            'skills' => $this->skill = ProgrammeSkill::query()
+                ->findOrFail($recordId)
+                ->only(['admission_programme_id', 'name', 'description', 'fee_amount', 'duration_weeks', 'status']),
             'batches' => $this->batch = AcademicBatch::query()
                 ->findOrFail($recordId)
                 ->only(['admission_programme_id', 'academic_session_id', 'name', 'code', 'capacity', 'status']),
@@ -133,6 +141,7 @@ class AcademicCatalog extends Component
             'programmes' => $this->saveProgramme($activity),
             'courses' => $this->saveCourse($activity),
             'modules' => $this->saveModule($activity),
+            'skills' => $this->saveSkill($activity),
             'batches' => $this->saveBatch($activity),
             'programme-courses' => $this->saveMapping($activity),
             'offerings' => $this->saveOffering($saveOffering, $activity),
@@ -178,6 +187,7 @@ class AcademicCatalog extends Component
             'programmes' => $this->programmeForDeletion($recordId),
             'courses' => $this->courseForDeletion($recordId),
             'modules' => $this->moduleForDeletion($recordId),
+            'skills' => $this->skillForDeletion($recordId),
             'batches' => $this->batchForDeletion($recordId),
             'programme-courses' => $this->mappingForDeletion($recordId),
             'schedules' => [CourseSchedule::query()->findOrFail($recordId), false, ''],
@@ -206,6 +216,7 @@ class AcademicCatalog extends Component
             'programmes' => AdmissionProgramme::query()->with('family')->orderBy('name')->paginate(15),
             'courses' => Course::query()->orderBy('name')->paginate(15),
             'modules' => CourseModule::query()->with('course')->orderBy('course_id')->orderBy('sort_order')->paginate(15),
+            'skills' => ProgrammeSkill::query()->with('programme')->orderBy('admission_programme_id')->orderBy('name')->paginate(15),
             'batches' => AcademicBatch::query()->with(['programme', 'session'])->orderBy('name')->paginate(15),
             'programme-courses' => ProgrammeCourse::query()
                 ->with(['programme', 'course'])
@@ -234,6 +245,7 @@ class AcademicCatalog extends Component
                 'programmes' => 'Programmes',
                 'courses' => 'Courses',
                 'modules' => 'Modules',
+                'skills' => 'Programme skills',
                 'batches' => 'Batches',
                 'programme-courses' => 'Programme–course mappings',
                 'offerings' => 'Course offerings',
@@ -244,6 +256,7 @@ class AcademicCatalog extends Component
                 'programmes' => 'programme',
                 'courses' => 'course',
                 'modules' => 'module',
+                'skills' => 'programme skill',
                 'batches' => 'batch',
                 'programme-courses' => 'programme–course mapping',
                 'offerings' => 'course offering',
@@ -282,8 +295,14 @@ class AcademicCatalog extends Component
             ],
             'programme.summary' => ['nullable', 'string', 'max:5000'],
             'programme.duration_months' => ['nullable', 'integer', 'min:1', 'max:120'],
-            'programme.fee_amount' => ['nullable', 'numeric', 'min:0', 'regex:/^\d+(?:\.\d{1,2})?$/'],
             'programme.fee_currency' => ['required', 'string', 'size:3', 'regex:/^[A-Z]{3}$/'],
+            'programme.skills_mode' => ['required', Rule::in(['general', 'specific'])],
+            'programme.fee_amount' => [
+                ($this->programme['skills_mode'] ?? 'general') === 'general' ? 'required' : 'nullable',
+                'numeric',
+                'min:0',
+                'regex:/^\d+(?:\.\d{1,2})?$/',
+            ],
             'programme.status' => ['required', Rule::in(['active', 'inactive', 'draft', 'archived'])],
         ])['programme'];
 
@@ -330,7 +349,6 @@ class AcademicCatalog extends Component
                     ->where(fn ($query) => $query->where('course_id', $this->module['course_id']))
                     ->ignore($this->recordId),
             ],
-            'module.tuition_fee' => ['required', 'numeric', 'min:0', 'regex:/^\d+(?:\.\d{1,2})?$/'],
             'module.status' => ['required', Rule::in(['active', 'draft', 'archived'])],
         ])['module'];
 
@@ -339,6 +357,32 @@ class AcademicCatalog extends Component
             : new CourseModule;
         $record->fill($data)->save();
         $activity->execute(auth()->user(), 'course_module.saved', $record);
+    }
+
+    private function saveSkill(RecordActivity $activity): void
+    {
+        $data = $this->validate([
+            'skill.admission_programme_id' => ['required', 'integer', 'exists:admission_programmes,id'],
+            'skill.name' => ['required', 'string', 'max:255'],
+            'skill.description' => ['nullable', 'string', 'max:2000'],
+            'skill.fee_amount' => ['required', 'numeric', 'min:0', 'regex:/^\d+(?:\.\d{1,2})?$/'],
+            'skill.duration_weeks' => ['required', 'integer', 'min:1'],
+            'skill.status' => ['required', Rule::in(['active', 'inactive', 'archived'])],
+        ])['skill'];
+
+        $record = $this->recordId ? ProgrammeSkill::query()->findOrFail($this->recordId) : null;
+
+        if ($record
+            && $record->admission_programme_id !== (int) $data['admission_programme_id']
+            && $record->applications()->exists()) {
+            throw ValidationException::withMessages([
+                'skill.admission_programme_id' => 'A skill selected on an application cannot be moved to another programme.',
+            ]);
+        }
+
+        $record ??= new ProgrammeSkill;
+        $record->fill($data)->save();
+        $activity->execute(auth()->user(), 'programme_skill.saved', $record);
     }
 
     private function saveBatch(RecordActivity $activity): void
@@ -460,6 +504,7 @@ class AcademicCatalog extends Component
         $hasDependents = Application::query()->where('admission_programme_id', $recordId)->exists()
             || AcademicBatch::query()->where('admission_programme_id', $recordId)->exists()
             || ProgrammeCourse::query()->where('admission_programme_id', $recordId)->exists()
+            || $record->skills()->exists()
             || StudentEnrolment::query()->where('admission_programme_id', $recordId)->exists()
             || FeeStructure::query()->where('admission_programme_id', $recordId)->exists()
             || CertificateTemplate::query()->where('admission_programme_id', $recordId)->exists();
@@ -484,6 +529,16 @@ class AcademicCatalog extends Component
             || Application::query()->whereHas('modules', fn ($query) => $query->whereKey($recordId))->exists();
 
         return [$record, $hasDependents, 'This module is in use by lessons or applications and cannot be deleted.'];
+    }
+
+    private function skillForDeletion(int $recordId): array
+    {
+        $record = ProgrammeSkill::query()->findOrFail($recordId);
+        $hasDependents = Application::query()
+            ->whereHas('skills', fn ($query) => $query->whereKey($recordId))
+            ->exists();
+
+        return [$record, $hasDependents, 'This skill is selected on an application and cannot be deleted.'];
     }
 
     private function batchForDeletion(int $recordId): array
@@ -548,6 +603,7 @@ class AcademicCatalog extends Component
             'duration_months' => '',
             'fee_amount' => '',
             'fee_currency' => 'NGN',
+            'skills_mode' => 'general',
             'status' => 'active',
         ];
         $this->course = ['name' => '', 'code' => '', 'description' => '', 'status' => 'active'];
@@ -556,7 +612,14 @@ class AcademicCatalog extends Component
             'title' => '',
             'description' => '',
             'sort_order' => 1,
-            'tuition_fee' => '',
+            'status' => 'active',
+        ];
+        $this->skill = [
+            'admission_programme_id' => '',
+            'name' => '',
+            'description' => '',
+            'fee_amount' => '',
+            'duration_weeks' => '',
             'status' => 'active',
         ];
         $this->batch = [

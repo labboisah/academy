@@ -68,9 +68,20 @@
                     <p class="text-sm">{{ data_get($selectedApplication->guardian_information, 'phone') }} · {{ data_get($selectedApplication->guardian_information, 'email') }}</p>
                 </div>
                 <div>
-                    <h3 class="font-semibold">Consent and modules</h3>
+                    <h3 class="font-semibold">Consent and programme skills</h3>
                     <p class="mt-1 text-sm">Student consent: {{ $selectedApplication->student_consent ? 'Recorded' : 'Missing' }} · Guardian consent: {{ $selectedApplication->guardian_consent ? 'Recorded' : 'Not required' }}</p>
-                    <p class="text-sm">{{ $selectedApplication->module_selection_mode === 'all' ? 'All modules' : 'Custom modules' }} · Tuition {{ $selectedApplication->fee_currency }} {{ $selectedApplication->tuition_total }}</p>
+                    @if ($selectedApplication->skills->isNotEmpty())
+                        <p class="text-sm">{{ $selectedApplication->skill_selection_mode === 'all' ? 'All skills' : 'Custom skills' }} · Tuition {{ $selectedApplication->tuition_currency ?? $selectedApplication->fee_currency }} {{ $selectedApplication->tuition_total }} · Duration {{ $selectedApplication->training_duration_weeks !== null ? $selectedApplication->training_duration_weeks.' weeks' : 'Not recorded' }}</p>
+                        <ul class="mt-1 list-inside list-disc text-sm">
+                            @foreach ($selectedApplication->skills as $skill)
+                                <li wire:key="review-skill-{{ $skill->id }}">{{ $skill->name }} — {{ $selectedApplication->tuition_currency ?? $selectedApplication->fee_currency }} {{ $skill->pivot->fee_amount }} · {{ $skill->pivot->duration_weeks !== null ? $skill->pivot->duration_weeks.' weeks' : 'Duration not recorded' }}</li>
+                            @endforeach
+                        </ul>
+                    @elseif ($selectedApplication->modules->isNotEmpty())
+                        <p class="text-sm">Legacy module selection · Tuition {{ $selectedApplication->fee_currency }} {{ $selectedApplication->tuition_total }}</p>
+                    @else
+                        <p class="text-sm">General Skills tuition · {{ $selectedApplication->tuition_currency ?? $selectedApplication->fee_currency }} {{ $selectedApplication->tuition_total }}</p>
+                    @endif
                 </div>
                 <div class="sm:col-span-2">
                     <h3 class="font-semibold">Uploaded documents</h3>

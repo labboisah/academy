@@ -4,12 +4,13 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class AdmissionProgramme extends Model
 {
     protected $fillable = [
         'name', 'code', 'summary', 'duration_months',
-        'fee_amount', 'fee_currency', 'programme_family_id', 'status',
+        'fee_amount', 'fee_currency', 'programme_family_id', 'skills_mode', 'status',
     ];
 
     protected function casts(): array
@@ -23,5 +24,10 @@ class AdmissionProgramme extends Model
     public function family(): BelongsTo
     {
         return $this->belongsTo(ProgrammeFamily::class, 'programme_family_id');
+    }
+
+    public function skills(): HasMany
+    {
+        return $this->hasMany(ProgrammeSkill::class, 'admission_programme_id');
     }
 }

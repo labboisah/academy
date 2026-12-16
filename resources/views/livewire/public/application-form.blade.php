@@ -105,16 +105,22 @@
             <p class="text-xs font-bold uppercase tracking-wide text-brand-red">Application {{ $application->reference }}</p>
             <h2 class="mt-1 text-2xl font-bold text-brand-navy">{{ $application->programme->name }}</h2>
             <p class="mt-1 text-sm text-slate-600">{{ $application->family->name }} · {{ $application->session->name }} · Application fee paid</p>
+            <p class="mt-1 text-sm text-slate-600">
+                {{ $isSpecificSkills ? 'Specific Skills' : 'General Skills' }} programme
+                @if (! $isSpecificSkills && $application->programme->fee_amount !== null)
+                    · Tuition {{ $application->programme->fee_currency }} {{ $application->programme->fee_amount }}
+                @endif
+            </p>
         </section>
 
         <form wire:submit="submit" class="grid gap-6">
             <div class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
                 <div class="flex items-center justify-between gap-4">
-                    <p class="text-sm font-semibold text-brand-navy">Step {{ $currentStep }} of {{ count($sectionTitles) }}</p>
-                    <p class="text-sm text-slate-600">{{ $sectionTitles[$currentStep] }}</p>
+                    <p class="text-sm font-semibold text-brand-navy">Step {{ $displayStep }} of {{ count($displaySectionTitles) }}</p>
+                    <p class="text-sm text-slate-600">{{ $displaySectionTitles[$displayStep - 1] }}</p>
                 </div>
                 <div class="mt-3 h-2 overflow-hidden rounded-full bg-slate-100">
-                    <div class="h-full rounded-full bg-brand-navy transition-all" style="width: {{ ($currentStep / count($sectionTitles)) * 100 }}%"></div>
+                    <div class="h-full rounded-full bg-brand-navy transition-all" style="width: {{ ($displayStep / count($displaySectionTitles)) * 100 }}%"></div>
                 </div>
             </div>
 
@@ -239,37 +245,44 @@
             @if ($currentStep === 5)
             <section class="grid gap-4 rounded-xl border border-slate-200 bg-white p-6 shadow-sm sm:grid-cols-2">
                 <div class="sm:col-span-2">
-                    <h2 class="text-xl font-bold text-brand-navy">5. Programme modules and tuition</h2>
-                    <p class="mt-1 text-sm text-slate-600">Choose all modules or select a custom set. Tuition is calculated from the selected modules.</p>
+                    <h2 class="text-xl font-bold text-brand-navy">5. Skills selection and programme tuition</h2>
+                    <p class="mt-1 text-sm text-slate-600">Choose all skills or select a custom set. The programme tuition total is calculated from your selected skills.</p>
                 </div>
                 <label class="flex items-center gap-2 text-sm">
-                    <input type="radio" wire:model.live="moduleSelectionMode" value="all">
-                    All modules
+                    <input type="radio" wire:model.live="skillSelectionMode" value="all">
+                    All skills
                 </label>
                 <label class="flex items-center gap-2 text-sm">
-                    <input type="radio" wire:model.live="moduleSelectionMode" value="custom">
-                    Custom selection
+                    <input type="radio" wire:model.live="skillSelectionMode" value="custom">
+                    Custom skill selection
                 </label>
-                @if ($moduleSelectionMode === 'custom')
-                    <div class="grid gap-2 sm:col-span-2">
-                        @forelse ($modules as $module)
-                            <label wire:key="module-{{ $module->id }}" class="flex items-start gap-3 rounded-md border border-slate-200 p-3 text-sm">
-                                <input type="checkbox" wire:model="selectedModuleIds" value="{{ $module->id }}" class="mt-1">
-                                <span class="grid gap-1">
-                                    <span class="font-semibold">{{ $module->course->name }} — {{ $module->title }}</span>
-                                    <span class="text-slate-600">{{ $module->tuition_fee === null ? 'Tuition fee not configured' : $application->fee_currency.' '.$module->tuition_fee }}</span>
-                                </span>
-                            </label>
-                        @empty
-                            <p class="text-sm text-amber-800" role="status">No active modules are configured for this programme.</p>
-                        @endforelse
-                    </div>
-                @endif
-                @error('selectedModuleIds')<p class="text-sm text-red-700 sm:col-span-2">{{ $message }}</p>@enderror
+                <div class="grid gap-2 sm:col-span-2">
+                    @forelse ($skills as $skill)
+                        <label wire:key="skill-{{ $skill->id }}" class="flex items-start gap-3 rounded-md border border-slate-200 p-3 text-sm">
+                            <input type="checkbox" wire:model="selectedSkillIds" value="{{ $skill->id }}" class="mt-1" @checked($skillSelectionMode === 'all') @disabled($skillSelectionMode === 'all')>
+                            <span class="grid gap-1">
+                                <span class="font-semibold">{{ $skill->name }}</span>
+                                @if ($skill->description)
+                                    <span class="text-slate-600">{{ $skill->description }}</span>
+                                @endif
+                                <span class="text-slate-600">{{ $application->programme->fee_currency }} {{ $skill->fee_amount }}</span>
+                                <span class="text-slate-600">{{ $skill->duration_weeks > 0 ? $skill->duration_weeks.' weeks' : 'Training duration not configured' }}</span>
+                            </span>
+                        </label>
+                    @empty
+                        <p class="text-sm text-amber-800" role="status">No active skills are configured for this programme.</p>
+                    @endforelse
+                </div>
+                @error('selectedSkillIds')<p class="text-sm text-red-700 sm:col-span-2">{{ $message }}</p>@enderror
                 @if ($tuitionTotal !== null)
-                    <p class="rounded-md bg-slate-50 p-3 text-sm sm:col-span-2">Estimated tuition: <strong>{{ $application->fee_currency }} {{ $tuitionTotal }}</strong></p>
+                    <p class="rounded-md bg-slate-50 p-3 text-sm sm:col-span-2">Programme tuition/registration fee: <strong>{{ $application->programme->fee_currency }} {{ $tuitionTotal }}</strong></p>
                 @else
-                    <p class="rounded-md bg-amber-50 p-3 text-sm text-amber-900 sm:col-span-2" role="status">Tuition will be available when module fees and your selection are configured.</p>
+                    <p class="rounded-md bg-amber-50 p-3 text-sm text-amber-900 sm:col-span-2" role="status">Select at least one active skill to calculate programme tuition.</p>
+                @endif
+                @if ($trainingDurationWeeks !== null)
+                    <p class="rounded-md bg-slate-50 p-3 text-sm sm:col-span-2">Selected skills training duration: <strong>{{ $trainingDurationWeeks }} weeks</strong></p>
+                @elseif ($hasUnconfiguredSkillDuration)
+                    <p class="rounded-md bg-amber-50 p-3 text-sm text-amber-900 sm:col-span-2" role="status">A training duration must be configured for every selected skill before you can submit.</p>
                 @endif
             </section>
             @endif
@@ -277,7 +290,7 @@
             @if ($currentStep === 6)
             <section class="grid gap-4 rounded-xl border border-slate-200 bg-white p-6 shadow-sm sm:grid-cols-2">
                 <div class="sm:col-span-2">
-                    <h2 class="text-xl font-bold text-brand-navy">6. Required document uploads</h2>
+                    <h2 class="text-xl font-bold text-brand-navy">{{ $displayStep }}. Required document uploads</h2>
                     <p class="mt-1 text-sm text-slate-600">Files are stored privately and are only available to authorized admissions staff.</p>
                 </div>
                 @foreach ([
@@ -302,7 +315,7 @@
             @if ($currentStep === 7)
             <section class="grid gap-4 rounded-xl border border-slate-200 bg-white p-6 shadow-sm sm:grid-cols-2">
                 <div class="sm:col-span-2">
-                    <h2 class="text-xl font-bold text-brand-navy">7. Guardian information</h2>
+                    <h2 class="text-xl font-bold text-brand-navy">{{ $displayStep }}. Guardian information</h2>
                     <p class="mt-1 text-sm text-slate-600">Required for applicants under 18; optional otherwise.</p>
                 </div>
                 <label class="grid gap-1 text-sm font-medium">Guardian name
@@ -322,7 +335,7 @@
 
             @if ($currentStep === 8)
             <section class="grid gap-4 rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-                <h2 class="text-xl font-bold text-brand-navy">8. Student or guardian consent</h2>
+                <h2 class="text-xl font-bold text-brand-navy">{{ $displayStep }}. Student or guardian consent</h2>
                 <label class="flex items-start gap-3 text-sm">
                     <input type="checkbox" wire:model="studentConsent" class="mt-1">
                     <span>I confirm that the information and documents provided are accurate, and I consent to their use for processing this application.</span>
@@ -347,7 +360,7 @@
                         <span wire:loading.remove wire:target="saveDraft">Save draft</span>
                         <span wire:loading wire:target="saveDraft">Saving…</span>
                     </button>
-                    @if ($currentStep < count($sectionTitles))
+                    @if (! $isLastStep)
                         <button type="button" wire:click="saveAndContinue" wire:loading.attr="disabled" wire:target="saveAndContinue" class="rounded-lg border border-brand-navy px-5 py-3 font-semibold text-brand-navy disabled:opacity-60">
                             <span wire:loading.remove wire:target="saveAndContinue">Save and continue</span>
                             <span wire:loading wire:target="saveAndContinue">Saving…</span>
