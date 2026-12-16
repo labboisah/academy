@@ -49,6 +49,10 @@ class Login extends Component
             request()->session()->regenerate();
         }
 
+        if (! $user->hasVerifiedEmail()) {
+            return redirect()->route('verification.notice');
+        }
+
         if ($user->hasRole('Student')) {
             return redirect()->intended(route('student.dashboard'));
         }

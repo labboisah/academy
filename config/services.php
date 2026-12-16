@@ -57,4 +57,12 @@ return [
         'webhook_secret' => env('FLUTTERWAVE_WEBHOOK_SECRET'),
     ],
 
+    'bulksms_nigeria' => [
+        'api_token' => env('BULKSMS_NIGERIA_API_TOKEN'),
+        'sender_id' => env('BULKSMS_NIGERIA_SENDER_ID'),
+        'base_url' => env('BULKSMS_NIGERIA_BASE_URL', 'https://www.bulksmsnigeria.com/api/v2'),
+        'gateway' => env('BULKSMS_NIGERIA_GATEWAY', 'direct-refund'),
+        'dry_run' => env('BULKSMS_NIGERIA_DRY_RUN', false),
+    ],
+
 ];

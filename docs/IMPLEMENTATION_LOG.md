@@ -960,6 +960,16 @@
 - Next stage: Apply the migration, then create skills and fees for any Specific Skills programmes.
 - Completion status: Complete; one unrelated existing navigation assertion remains failing.
 
+## 2026-12-16 - Require applicant email verification
+
+- Root cause: The registration action already dispatched Laravel's `Registered` event and sent a verification notification, but redirected applicants directly to admissions and the admissions/guardian routes did not enforce verified email status.
+- Scope completed: New applicants now land on the authenticated verification notice after registration. Unverified users are redirected there after login and cannot access admissions, invoices, payment history, acknowledgement downloads, or guardian child management. Successful signed verification returns applicants to the application start screen. The notice identifies the destination email and confirms when a resend succeeds.
+- Key files changed: `app/Livewire/Auth/Register.php`, `app/Livewire/Auth/Login.php`, `routes/web.php`, `resources/views/auth/verify-email.blade.php`, `tests/Feature/ApplicantRegistrationTest.php`, and account workflow/security/decision documentation.
+- Tests added/updated: Registration notification and unverified status; resend verification; protected admissions access; signed-link verification and post-verification access; unverified login redirect.
+- Commands/results: `php artisan test --compact tests\Feature\ApplicantRegistrationTest.php` passed (4 tests, 32 assertions). Full suite: 190 of 191 tests passed; the remaining existing unrelated `LearningTest::test_student_navigation_exposes_student_pages_without_admin_links` expects the removed Students Certificates link. `vendor\bin\pint --dirty --format agent`, `composer validate --strict`, and `git diff --check` passed.
+- Secrets: `.env` was not read or modified; existing mail credentials remain environment-only.
+- Completion status: Complete; one unrelated existing student-navigation assertion remains failing.
+
 ## 2026-12-16 - Specific Skills training duration
 
 - Scope completed: Added per-skill duration configuration in weeks, summed the selected skills' durations for Specific Skills applications, and persisted both the per-skill duration snapshots and application total. The candidate form shows each duration and the selected total; acknowledgement slips and admissions review show the saved values. General Skills duration behavior is unchanged.
@@ -970,3 +980,16 @@
 - Risks and dependencies: Apply the new nullable duration migration before deployment. Configure durations for existing skills before applicants submit Specific Skills applications.
 - Decision records added: Use the sum of selected skill durations, preserve a snapshot per skill and in total, and leave General Skills behavior unchanged.
 - Completion status: Complete; one unrelated existing student-navigation assertion remains failing.
+
+## 2026-12-16 - Reusable BulkSMS Nigeria integration
+
+- Scope completed: Bound the SMS provider contract to the BulkSMS Nigeria adapter; added single-message delivery with normalized Nigerian/international phone numbers, validated gateway selection, dry-run mode, and provider acceptance results. Bulk sends deduplicate normalized recipients and queue one encrypted job per recipient on the `sms` queue after commit.
+- Safety behavior: SMS jobs make one attempt because provider acceptance can be ambiguous after network timeouts. Provider rejection errors include only the HTTP status and a sanitized provider code, not the response body or credentials.
+- Scope not changed: No SMS announcement UI, delivery-report polling, or live SMS send was added or repeated during this implementation.
+- Key files created/changed: Communication SMS contract/actions/provider/value objects, `app/Jobs/Communication/DeliverSms.php`, provider configuration, `.env.example`, communication documentation, and `tests/Feature/BulkSmsIntegrationTest.php`.
+- Tests added: Provider request and number normalization; dry-run without HTTP; safe handling of rejected/malformed provider responses; invalid phone rejection; and queued, encrypted, deduplicated bulk jobs.
+- Commands/results: SMS feature tests passed (5 tests, 15 assertions); `composer validate --strict` passed; targeted Pint formatting passed; production asset build passed with the existing optional `fontaine` warning. Full `php artisan test --compact` passed 195 of 196 tests; the remaining pre-existing `LearningTest::test_student_navigation_exposes_student_pages_without_admin_links` expects the removed Students Certificates link.
+- Secrets: `.env` was not read or modified; no credentials were copied into source or tests.
+- Documentation updated: Communication operations and SMS delivery decision.
+- Known defects and limitations: Provider acceptance is not a delivery receipt; failed ambiguous sends require reconciliation before a manual resend.
+- Completion status: Complete; the one unrelated existing student-navigation assertion remains failing.

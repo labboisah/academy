@@ -54,7 +54,7 @@ class Register extends Component
             request()->session()->regenerate();
         }
 
-        return redirect()->route('admissions.apply');
+        return redirect()->route('verification.notice');
     }
 
     public function render()

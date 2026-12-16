@@ -1,6 +1,9 @@
 # Security
 
 - Authenticate and authorize every protected operation.
+- Require authenticated applicant accounts to verify their email before
+  accessing admissions, invoices, or guardian application management. Keep
+  verification links signed and time-limited, and rate-limit resend requests.
 - Prefer granular permissions and policies over role checks in Blade.
 - Protect private uploads and use authorized download routes.
 - Verify payment callbacks and use idempotency.

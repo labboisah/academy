@@ -2,6 +2,8 @@
 
 namespace App\Providers;
 
+use App\Domain\Communication\Contracts\SmsProvider;
+use App\Domain\Communication\Providers\BulkSmsNigeriaProvider;
 use App\Listeners\CheckApplicationReadiness;
 use Illuminate\Foundation\Events\DiagnosingHealth;
 use Illuminate\Support\Facades\Event;
@@ -14,7 +16,7 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        $this->app->bind(SmsProvider::class, BulkSmsNigeriaProvider::class);
     }
 
     /**

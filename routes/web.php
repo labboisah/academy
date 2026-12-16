@@ -60,13 +60,13 @@ Route::middleware('auth')->group(function () {
         }
 
         return redirect()->route('admissions.applications');
-    })->middleware('active')->name('dashboard');
+    })->middleware(['active', 'verified'])->name('dashboard');
 
     Route::get('/email/verify', fn () => view('auth.verify-email'))->name('verification.notice');
     Route::get('/email/verify/{id}/{hash}', function (EmailVerificationRequest $request) {
         $request->fulfill();
 
-        return redirect()->route('home');
+        return redirect()->route('admissions.apply');
     })->middleware('signed')->name('verification.verify');
     Route::post('/email/verification-notification', function () {
         request()->user()->sendEmailVerificationNotification();
@@ -179,7 +179,7 @@ Route::post('/webhooks/alignex/results', function (Request $request) {
 })->name('webhooks.alignex.results');
 
 Route::view('/admissions/apply', 'public.application-start')
-    ->middleware(['auth', 'active'])
+    ->middleware(['auth', 'active', 'verified'])
     ->name('admissions.apply');
 
 Route::get('/admissions/invoices', function () {
@@ -200,7 +200,7 @@ Route::get('/admissions/invoices', function () {
         ->paginate(15);
 
     return view('public.invoices', ['invoices' => $invoices]);
-})->middleware(['auth', 'active'])->name('admissions.invoices');
+})->middleware(['auth', 'active', 'verified'])->name('admissions.invoices');
 
 Route::get('/admissions/invoices/{invoice}', function (Invoice $invoice) {
     $managedProfileId = session('managed_applicant_profile_id');
@@ -225,7 +225,7 @@ Route::get('/admissions/invoices/{invoice}', function (Invoice $invoice) {
     ]);
 
     return view('public.invoice', ['invoice' => $invoice]);
-})->middleware(['auth', 'active'])->name('admissions.invoices.show');
+})->middleware(['auth', 'active', 'verified'])->name('admissions.invoices.show');
 
 Route::post('/admissions/invoices/{invoice}/payment', function (
     Invoice $invoice,
@@ -256,7 +256,7 @@ Route::post('/admissions/invoices/{invoice}/payment', function (
     }
 
     return redirect()->away($checkout['checkout_url']);
-})->middleware(['auth', 'active'])->name('admissions.invoices.payment');
+})->middleware(['auth', 'active', 'verified'])->name('admissions.invoices.payment');
 
 Route::get('/admissions/invoices/{invoice}/download', function (
     Invoice $invoice,
@@ -277,10 +277,10 @@ Route::get('/admissions/invoices/{invoice}/download', function (
         'Content-Type' => 'application/pdf',
         'Content-Disposition' => 'attachment; filename="invoice-'.$invoice->invoice_number.'.pdf"',
     ]);
-})->middleware(['auth', 'active'])->name('admissions.invoices.download');
+})->middleware(['auth', 'active', 'verified'])->name('admissions.invoices.download');
 
 Route::view('/guardian/children', 'guardian.children')
-    ->middleware(['auth', 'active'])
+    ->middleware(['auth', 'active', 'verified'])
     ->name('guardian.children');
 
 Route::get('/admissions/applications', function () {
@@ -303,7 +303,7 @@ Route::get('/admissions/applications', function () {
         ->paginate(15);
 
     return view('public.applications', ['applications' => $applications]);
-})->middleware(['auth', 'active'])->name('admissions.applications');
+})->middleware(['auth', 'active', 'verified'])->name('admissions.applications');
 
 Route::get('/admissions/payments', function () {
     $managedProfileId = session('managed_applicant_profile_id');
@@ -328,7 +328,7 @@ Route::get('/admissions/payments', function () {
         ->paginate(20);
 
     return view('public.payment-history', ['payments' => $payments]);
-})->middleware(['auth', 'active'])->name('admissions.payments');
+})->middleware(['auth', 'active', 'verified'])->name('admissions.payments');
 
 Route::get('/admissions/applications/{application}/edit', function (Application $application) {
     $managedProfileId = session('managed_applicant_profile_id');
@@ -342,13 +342,13 @@ Route::get('/admissions/applications/{application}/edit', function (Application 
     );
 
     return view('public.application-edit', ['application' => $application]);
-})->middleware(['auth', 'active'])->name('admissions.application.edit');
+})->middleware(['auth', 'active', 'verified'])->name('admissions.application.edit');
 
 Route::post('/admissions/applications/{application}/checkout', function (Application $application) {
     abort_unless($application->user_id === auth()->id() && $application->status === 'Awaiting Payment', 404);
 
     return redirect()->route('admissions.apply', ['application' => $application->id]);
-})->middleware(['auth', 'active'])->name('admissions.application-payments.checkout');
+})->middleware(['auth', 'active', 'verified'])->name('admissions.application-payments.checkout');
 
 Route::get('/admissions/application-payments/{payment}/return', function (
     Payment $payment,
@@ -381,7 +381,7 @@ Route::get('/admissions/application-payments/{payment}/return', function (
             ? 'The payment could not be completed. You can try again.'
             : 'Payment is awaiting Flutterwave confirmation. Refresh your applications shortly.',
     );
-})->middleware(['auth', 'active'])->name('admissions.application-payments.return');
+})->middleware(['auth', 'active', 'verified'])->name('admissions.application-payments.return');
 
 Route::get('/admissions/applications/{application}/acknowledgement', function (
     Application $application,
@@ -397,7 +397,7 @@ Route::get('/admissions/applications/{application}/acknowledgement', function (
         'Content-Type' => 'application/pdf',
         'Content-Disposition' => 'attachment; filename="acknowledgement-'.$application->reference.'.pdf"',
     ]);
-})->middleware(['auth', 'active'])->name('admissions.application.acknowledgement');
+})->middleware(['auth', 'active', 'verified'])->name('admissions.application.acknowledgement');
 
 Route::get('/admissions/applications/{reference}', function (string $reference) {
     $application = Application::query()
@@ -407,7 +407,7 @@ Route::get('/admissions/applications/{reference}', function (string $reference) 
         ->firstOrFail();
 
     return view('public.application-status', ['application' => $application]);
-})->middleware(['auth', 'active', 'throttle:10,1'])->name('admissions.application-status');
+})->middleware(['auth', 'active', 'verified', 'throttle:10,1'])->name('admissions.application-status');
 
 Route::get('/certificates/verify/{token}', function (string $token) {
     abort_unless(preg_match('/^[a-f0-9]{64}$/', $token) === 1, 404);
@@ -449,7 +449,7 @@ Route::get('/admissions/documents/{document}', function (ApplicationDocument $do
     abort_unless(auth()->user()?->hasPermissionTo('admissions.documents.download'), 403);
 
     return Storage::disk($document->disk)->download($document->path, $document->original_name);
-})->middleware(['auth', 'active'])->name('admissions.documents.download');
+})->middleware(['auth', 'active', 'verified'])->name('admissions.documents.download');
 
 Route::get('/learning/resources/{resource}', function (LearningResource $resource) {
     abort_unless(auth()->check(), 403);

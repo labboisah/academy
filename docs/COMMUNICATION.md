@@ -22,10 +22,22 @@ delivery stores the exception class rather than provider exception text.
 Authorized communication managers can retry failed email deliveries; retry
 clears the previous error and attempt count.
 
-The `SmsProvider` interface is an extension point only. No SMS vendor,
-credentials, delivery implementation, or SMS UI is configured until a provider
-is selected.
+SMS delivery uses the BulkSMS Nigeria API through the `SmsProvider` contract.
+Set `BULKSMS_NIGERIA_API_TOKEN` and `BULKSMS_NIGERIA_SENDER_ID` in the
+environment; the API base URL and gateway have documented defaults in
+`.env.example`. `BULKSMS_NIGERIA_DRY_RUN=true` returns a simulated result
+without making an HTTP request.
 
-Run a Laravel queue worker for asynchronous email delivery in deployed
-environments. A synchronous queue driver sends email inline and is intended
-only for local development or tests.
+`SendSms` sends one message synchronously and returns the provider acceptance
+status and message ID; acceptance is not a delivery receipt. `SendBulkSms`
+normalizes and deduplicates recipients, then dispatches one encrypted job per
+recipient on the `sms` queue after the surrounding database transaction
+commits. SMS jobs make one attempt because a timeout can happen after the
+provider has accepted a billable request; reconcile failures before manually
+resending to avoid accidental duplicates.
+
+Run a Laravel queue worker for asynchronous email and SMS delivery in deployed
+environments, for example `php artisan queue:work --queue=sms,default`. A
+synchronous queue driver sends jobs inline and is intended only for local
+development or tests. SMS is exposed as a reusable integration; announcement
+SMS UI and delivery-report polling are not part of this implementation.
