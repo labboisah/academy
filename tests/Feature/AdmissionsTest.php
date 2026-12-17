@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Domain\Admissions\Actions\ConvertApplicationToStudent;
 use App\Domain\Admissions\Actions\TransitionApplication;
+use App\Livewire\Admin\AdmissionsReview;
 use App\Livewire\Public\ApplicationForm;
 use App\Models\AcademicSession;
 use App\Models\AdmissionProgramme;
@@ -162,6 +163,39 @@ class AdmissionsTest extends TestCase
         $this->actingAs($student)
             ->get(route('admin.admissions'))
             ->assertForbidden();
+    }
+
+    public function test_admissions_officer_can_view_and_update_an_application_from_review_screen(): void
+    {
+        $actor = $this->admissionsUser();
+        $application = $this->makeApplication();
+
+        $this->actingAs($actor)
+            ->get(route('admin.admissions'))
+            ->assertOk()
+            ->assertSeeText($application->reference);
+
+        Livewire::actingAs($actor)
+            ->test(AdmissionsReview::class)
+            ->set('applicationId', $application->id)
+            ->assertSeeText('Personal information')
+            ->assertSeeText('Test Applicant')
+            ->set('actionStatus', 'Under Review')
+            ->call('updateApplicationStatus')
+            ->assertHasNoErrors()
+            ->assertSeeText('Application status updated.');
+
+        $this->assertDatabaseHas('applications', [
+            'id' => $application->id,
+            'status' => 'Under Review',
+            'reviewed_by' => $actor->id,
+        ]);
+        $this->assertDatabaseHas('application_status_histories', [
+            'application_id' => $application->id,
+            'from_status' => 'Submitted',
+            'to_status' => 'Under Review',
+            'actor_id' => $actor->id,
+        ]);
     }
 
     public function test_application_workflow_and_conversion_create_one_student(): void

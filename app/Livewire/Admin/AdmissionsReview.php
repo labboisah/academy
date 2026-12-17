@@ -21,7 +21,7 @@ class AdmissionsReview extends Component
         abort_unless(auth()->user()?->hasAnyPermission(['admissions.view', 'admissions.approve', 'admissions.reject']), 403);
     }
 
-    public function transition(TransitionApplication $service): void
+    public function updateApplicationStatus(TransitionApplication $service): void
     {
         abort_unless(auth()->user()?->hasAnyPermission(['admissions.approve', 'admissions.reject']), 403);
 

@@ -110,7 +110,7 @@
             @error('actionStatus')<p class="mt-2 text-sm text-red-700">{{ $message }}</p>@enderror
             @error('reason')<p class="mt-2 text-sm text-red-700">{{ $message }}</p>@enderror
             <div class="mt-4 flex flex-wrap gap-3">
-                <button type="button" wire:click="transition" class="rounded-md bg-indigo-700 px-4 py-2 text-sm text-white">Update status</button>
+                <button type="button" wire:click="updateApplicationStatus" class="rounded-md bg-indigo-700 px-4 py-2 text-sm text-white">Update status</button>
                 <button type="button" wire:click="convert" class="rounded-md border border-indigo-700 px-4 py-2 text-sm text-indigo-700">Convert to student</button>
             </div>
         </div>

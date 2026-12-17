@@ -1,5 +1,15 @@
 # Implementation Log
 
+## 2026-12-17 - Fix admin application review screen
+
+- Renamed the admissions review Livewire action so it no longer conflicts with
+  Livewire's inherited `transition()` method, and updated its Blade action.
+- Added a feature test covering loading the admin application list, viewing
+  application details, and updating the status.
+- `php artisan test --compact tests/Feature/AdmissionsTest.php`: passed,
+  12 tests and 35 assertions.
+- `vendor/bin/pint --dirty --format agent` and `git diff --check`: passed.
+
 ## 2026-12-17 - Registration discounts and installments
 
 - Added audited percentage discounts for outstanding post-admission tuition
