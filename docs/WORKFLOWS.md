@@ -131,3 +131,22 @@ learner details.
 Dashboard sections and exports are permission-scoped. Student metrics are
 restricted to that student, instructor course metrics to assigned offerings,
 and finance reporting to aggregate totals. CSV exports exclude finance data.
+
+## Approved-application documents
+
+After an application is approved, its owner can download the candidate
+biodata, student/guardian consent, registration-payment evidence, and
+admission letter from the application status page. Approval is sufficient;
+student conversion is not required. The converted student account can also
+download the documents, while unrelated accounts receive not-found responses.
+
+The payment evidence aggregates non-void tuition (registration) invoices for
+the matching student, programme, and academic session. If no such invoice has
+been issued, the statement says that the registration balance has not yet been
+assessed. The evidence is a one-page totals statement, and its editable wording
+is limited to 500 characters. Public QR verification uses a one-time random
+token stored only as a hash and does not expose candidate details.
+
+Users with the admissions configuration permission can edit each document's
+title and plain-text wording. Applicant data, finance totals, identity
+branding, QR verification, and the PDF layout remain application-controlled.

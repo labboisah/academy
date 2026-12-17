@@ -105,6 +105,6 @@ class Application extends Model
 
     public function convertedStudent(): BelongsTo
     {
-        return $this->belongsTo(Student::class);
+        return $this->belongsTo(Student::class, 'student_id');
     }
 }

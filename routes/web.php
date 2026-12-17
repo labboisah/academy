@@ -1,6 +1,7 @@
 <?php
 
 use App\Domain\Admissions\Actions\RenderAcknowledgement;
+use App\Domain\Admissions\Actions\RenderAdmissionDocument;
 use App\Domain\Assessments\Actions\AlignexHandshake;
 use App\Domain\Finance\Actions\ReconcileApplicationPayment;
 use App\Domain\Finance\Actions\ReconcilePayment;
@@ -12,6 +13,9 @@ use App\Domain\Finance\Providers\PaystackProvider;
 use App\Domain\Learning\Actions\EnrolmentLearningAccess;
 use App\Domain\Reporting\EnrolmentReportExport;
 use App\Http\Controllers\CommunicationAttachmentController;
+use App\Models\AcademyProfile;
+use App\Models\AdmissionDocumentTemplate;
+use App\Models\AdmissionDocumentVerification;
 use App\Models\AlignexExamPackage;
 use App\Models\Application;
 use App\Models\ApplicationDocument;
@@ -419,13 +423,56 @@ Route::get('/admissions/applications/{application}/acknowledgement', function (
 
 Route::get('/admissions/applications/{reference}', function (string $reference) {
     $application = Application::query()
-        ->with(['programme', 'session'])
+        ->with(['applicant', 'family', 'programme', 'session', 'convertedStudent'])
         ->where('reference', $reference)
         ->where('user_id', auth()->id())
         ->firstOrFail();
 
-    return view('public.application-status', ['application' => $application]);
+    return view('public.application-status', [
+        'application' => $application,
+        'documentTypes' => AdmissionDocumentTemplate::DOCUMENTS,
+    ]);
 })->middleware(['auth', 'active', 'verified', 'throttle:10,1'])->name('admissions.application-status');
+
+Route::get('/admissions/applications/{application}/documents/{document}', function (
+    Application $application,
+    string $document,
+    RenderAdmissionDocument $renderAdmissionDocument,
+) {
+    abort_unless(array_key_exists($document, AdmissionDocumentTemplate::DOCUMENTS), 404);
+    $user = auth()->user();
+    abort_unless($user !== null, 403);
+    $application->loadMissing(['applicant', 'convertedStudent']);
+
+    $isOwner = $application->user_id === $user->id
+        || $application->applicant?->user_id === $user->id
+        || $application->convertedStudent?->user_id === $user->id
+        || $application->convertedStudent?->guardian_user_id === $user->id;
+    abort_unless($isOwner && $application->status === 'Approved', 404);
+
+    $pdf = $renderAdmissionDocument->execute($application, $document, $user);
+
+    return response($pdf, 200, [
+        'Content-Type' => 'application/pdf',
+        'Content-Disposition' => 'attachment; filename="admission-'.$document.'-'.$application->reference.'.pdf"',
+        'Cache-Control' => 'private, no-store',
+    ]);
+})->middleware(['auth', 'active', 'verified', 'throttle:10,1'])->name('admissions.application.documents.download');
+
+Route::get('/admissions/documents/verify/{token}', function (string $token) {
+    abort_unless(preg_match('/^[a-f0-9]{64}$/', $token) === 1, 404);
+
+    $verification = AdmissionDocumentVerification::query()
+        ->where('token_hash', hash('sha256', $token))
+        ->whereIn('document_key', array_keys(AdmissionDocumentTemplate::DOCUMENTS))
+        ->whereHas('application', fn ($query) => $query->where('status', 'Approved'))
+        ->firstOrFail();
+
+    return view('admissions.documents.verify', [
+        'documentLabel' => AdmissionDocumentTemplate::DOCUMENTS[$verification->document_key],
+        'academyName' => AcademyProfile::query()->oldest('id')->value('name') ?: config('academy.name'),
+    ]);
+})->middleware('throttle:10,1')->name('admissions.documents.verify');
 
 Route::get('/certificates/verify/{token}', function (string $token) {
     abort_unless(preg_match('/^[a-f0-9]{64}$/', $token) === 1, 404);
@@ -519,6 +566,9 @@ Route::middleware(['auth', 'active', 'role:Super Admin|Academy Admin|Admissions 
     Route::view('/admissions/setup', 'admin.admissions-configuration')
         ->middleware('permission:admissions.configure')
         ->name('admissions.setup');
+    Route::view('/admissions/document-templates', 'admin.admission-document-templates')
+        ->middleware('permission:admissions.configure')
+        ->name('admissions.document-templates');
     Route::view('/academics/programme-families', 'admin.admissions-configuration')
         ->middleware('permission:admissions.configure')
         ->name('academics.programme-families');

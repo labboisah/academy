@@ -1077,3 +1077,14 @@
 - Documentation updated: Communication operations and delivery-channel decision.
 - Deployment note: Apply the new communication schema migration and run a worker listening to `sms,default`; configure BulkSMS Nigeria credentials before selecting SMS.
 - Completion status: Complete; one known unrelated student-navigation assertion remains failing.
+
+## 2026-12-17 - Approved-application admission documents
+
+- Scope completed: Added branded biodata, consent, registration-payment evidence, and admission-letter PDFs for approved applications. Applicants can download them from application status before or after student conversion; converted students can also download them. Each PDF includes academy identity/contact details, the academy logo and watermark, registrar signature/stamp/date space, and a unique QR verification code.
+- Template administration: Users with admissions configuration permission can edit each document's title and plain-text wording. Generated consent wording provides general academic expectations and is identified in the editor as requiring review against academy policy. Applicant data, calculations, branding, QR content, and layout remain system-controlled.
+- Finance and privacy: Payment evidence summarizes only non-void tuition/registration invoices for the matching programme/session enrolment, grouped by currency. It reports an unassessed balance when no invoice exists. Downloads require authentication, verification, approval and ownership; public QR verification stores only a token hash and reveals no candidate data.
+- Regression fix: Explicitly bound `Application::convertedStudent()` to `student_id` so converted-student document access resolves correctly.
+- Tests: Admission document tests passed (11 tests, 71 assertions); existing admissions tests passed (29 tests, 165 assertions). They cover PDF downloads, ownership, approval gating, converted-student access, template permissions/auditing, escaped template text, QR privacy, payment aggregation, unassessed balances, and admission-letter courses/duration.
+- Validation: `composer validate --strict`, `vendor\bin\pint --test`, production asset build, and `git diff --check` passed. Full suite: 239 of 240 tests passed; the remaining known unrelated `LearningTest::test_student_navigation_exposes_student_pages_without_admin_links` still expects the removed Certificates link. The asset build emitted the existing optional `fontaine` warning.
+- Deployment: Apply the new admission document tables migration before deployment.
+- Completion status: Complete; the one unrelated navigation assertion remains failing.
