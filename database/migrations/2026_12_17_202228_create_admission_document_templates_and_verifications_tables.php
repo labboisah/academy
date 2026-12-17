@@ -12,18 +12,20 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::create('admission_document_templates', function (Blueprint $table) {
-            $table->id();
-            $table->string('document_key', 40)->unique();
-            $table->string('title', 160);
-            $table->text('body_text');
-            $table->foreignId('updated_by')->nullable()->constrained('users')->nullOnDelete();
-            $table->timestamps();
-        });
+        if (! Schema::hasTable('admission_document_templates')) {
+            Schema::create('admission_document_templates', function (Blueprint $table) {
+                $table->id();
+                $table->string('document_key', 40)->unique();
+                $table->string('title', 160);
+                $table->text('body_text');
+                $table->foreignId('updated_by')->nullable()->constrained('users')->nullOnDelete();
+                $table->timestamps();
+            });
+        }
 
         $timestamp = now();
 
-        DB::table('admission_document_templates')->insert([
+        DB::table('admission_document_templates')->insertOrIgnore([
             [
                 'document_key' => 'biodata',
                 'title' => 'Candidate Biodata',
@@ -67,16 +69,31 @@ TEXT,
             ],
         ]);
 
-        Schema::create('admission_document_verifications', function (Blueprint $table) {
-            $table->id();
-            $table->foreignId('application_id')->constrained()->cascadeOnDelete();
-            $table->string('document_key', 40);
-            $table->char('token_hash', 64)->unique();
-            $table->foreignId('requested_by')->nullable()->constrained('users')->nullOnDelete();
-            $table->timestamps();
+        if (! Schema::hasTable('admission_document_verifications')) {
+            Schema::create('admission_document_verifications', function (Blueprint $table) {
+                $table->id();
+                $table->foreignId('application_id')->constrained()->cascadeOnDelete();
+                $table->string('document_key', 40);
+                $table->char('token_hash', 64)->unique();
+                $table->foreignId('requested_by')->nullable()->constrained('users')->nullOnDelete();
+                $table->timestamps();
 
-            $table->index(['application_id', 'document_key']);
-        });
+                $table->index(
+                    ['application_id', 'document_key'],
+                    'admission_doc_verify_app_doc_idx',
+                );
+            });
+        } elseif (! Schema::hasIndex(
+            'admission_document_verifications',
+            ['application_id', 'document_key'],
+        )) {
+            Schema::table('admission_document_verifications', function (Blueprint $table) {
+                $table->index(
+                    ['application_id', 'document_key'],
+                    'admission_doc_verify_app_doc_idx',
+                );
+            });
+        }
     }
 
     /**

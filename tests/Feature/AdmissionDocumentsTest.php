@@ -16,8 +16,10 @@ use App\Models\Student;
 use App\Models\StudentEnrolment;
 use App\Models\User;
 use Database\Seeders\RolePermissionSeeder;
+use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Schema;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -303,6 +305,24 @@ class AdmissionDocumentsTest extends TestCase
             ->assertSeeHtml('&lt;script&gt;alert(2)&lt;/script&gt;')
             ->assertDontSeeHtml('<script>alert(1)</script>')
             ->assertDontSeeHtml('<script>alert(2)</script>');
+    }
+
+    public function test_document_migration_can_resume_after_its_composite_index_was_not_created(): void
+    {
+        Schema::table('admission_document_verifications', function (Blueprint $table): void {
+            $table->dropIndex('admission_doc_verify_app_doc_idx');
+        });
+        $migration = require database_path(
+            'migrations/2026_12_17_202228_create_admission_document_templates_and_verifications_tables.php',
+        );
+
+        $migration->up();
+
+        $this->assertTrue(Schema::hasIndex(
+            'admission_document_verifications',
+            ['application_id', 'document_key'],
+        ));
+        $this->assertDatabaseCount('admission_document_templates', 4);
     }
 
     private function approvedApplication(User $owner): Application

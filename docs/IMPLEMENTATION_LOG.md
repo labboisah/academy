@@ -1,5 +1,17 @@
 # Implementation Log
 
+## 2026-12-17 - Fix admission document migration index
+
+- Replaced the generated overlong composite-index name with the explicit
+  `admission_doc_verify_app_doc_idx` name, within MySQL's identifier limit.
+- Made the migration resume safely if MySQL left either table behind after the
+  failed index operation; existing template rows are preserved.
+- Added a regression test that simulates the missing-index partial state.
+- `php artisan test --compact tests/Feature/AdmissionDocumentsTest.php`:
+  passed, 12 tests and 73 assertions.
+- `vendor/bin/pint --dirty --format agent` and `git diff --check`: passed.
+- The application database migration was not run as part of this code change.
+
 ## 2026-12-17 - Enhance the announcement composer
 
 - Added a Tiptap rich-text editor with server-side HTMLPurifier sanitization,
