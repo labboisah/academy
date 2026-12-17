@@ -11,6 +11,7 @@ use App\Domain\Finance\Providers\FlutterwaveProvider;
 use App\Domain\Finance\Providers\PaystackProvider;
 use App\Domain\Learning\Actions\EnrolmentLearningAccess;
 use App\Domain\Reporting\EnrolmentReportExport;
+use App\Http\Controllers\CommunicationAttachmentController;
 use App\Models\AlignexExamPackage;
 use App\Models\Application;
 use App\Models\ApplicationDocument;
@@ -457,6 +458,10 @@ Route::get('/certificates/{certificate}/download', function (Certificate $certif
 Route::view('/notifications', 'shared.notifications')
     ->middleware(['auth', 'active'])
     ->name('notifications.index');
+
+Route::get('/communications/attachments/{attachment:uuid}', CommunicationAttachmentController::class)
+    ->middleware(['auth', 'active'])
+    ->name('communications.attachments.download');
 
 Route::get('/reports/enrolments.csv', function (Request $request, EnrolmentReportExport $export) {
     return $export->response(auth()->user(), $request->query());

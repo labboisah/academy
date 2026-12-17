@@ -11,6 +11,18 @@ Announcement titles and message bodies are stored once; recipient delivery
 rows contain channel, status, timestamps, and a bounded error identifier, not
 copied message content.
 
+The composer supports bold, italic, headings, bullet and numbered lists, and
+links. HTML is sanitized server-side to an explicit element and URL-scheme
+allow-list before it is stored or rendered. SMS receives a plain-text version
+of the message. Administrators can save, update, load, and delete shared
+templates; templates contain the title and message, not attachments.
+
+Administrators may attach up to five PDF, text, or image files, each up to
+10 MB. Files are stored on the private disk, attached to email deliveries, and
+available from the in-app inbox only to announcement recipients and
+communication managers. SMS does not carry attachments. The allowed editor
+markup is provided by Tiptap; server-side sanitization uses HTMLPurifier.
+
 Publishing creates a delivered in-app notification and a pending email or SMS
 delivery for each matching user. These records and the announcement are
 created atomically. Email and SMS jobs dispatch after commit so external

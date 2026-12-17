@@ -22,7 +22,7 @@ class DeliverAnnouncementEmail implements ShouldQueue
     public function handle(): void
     {
         $delivery = CommunicationDelivery::query()
-            ->with(['announcement', 'user'])
+            ->with(['announcement.attachments', 'user'])
             ->findOrFail($this->deliveryId);
         if ($delivery->channel !== 'email' || $delivery->status === 'delivered') {
             return;

@@ -3,7 +3,8 @@
 - Authenticate and authorize every protected operation.
 - Require authenticated applicant accounts to verify their email before
   accessing admissions, invoices, or guardian application management. Keep
-  verification links signed and time-limited, and rate-limit resend requests.
+  verification links signed and time-limited (24 hours by default, configurable
+  with `AUTH_VERIFICATION_EXPIRE` in minutes), and rate-limit resend requests.
 - Prefer granular permissions and policies over role checks in Blade.
 - Protect private uploads and use authorized download routes.
 - Verify payment callbacks and use idempotency.
@@ -52,7 +53,10 @@ paginated records. Finance totals are aggregate-only.
 
 Communication deliveries are scoped to their recipient. The final email
 failure record retains only the exception class, not provider error text or
-message content.
+message content. Announcement HTML is sanitized server-side before it is
+rendered; uploaded attachments remain on private storage and download routes
+require an announcement-recipient delivery or the communication-management
+permission.
 
 ## Production hardening review
 

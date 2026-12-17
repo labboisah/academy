@@ -10,11 +10,12 @@ class Announcement extends Model
 {
     protected $fillable = [
         'author_id', 'title', 'body', 'audience_type', 'audience_value',
-        'delivery_channel', 'sms_unreachable_count', 'published_at',
+        'delivery_channel', 'message_format', 'sms_unreachable_count', 'published_at',
     ];
 
     protected $attributes = [
         'delivery_channel' => 'email',
+        'message_format' => 'plain',
         'sms_unreachable_count' => 0,
     ];
 
@@ -34,6 +35,11 @@ class Announcement extends Model
     public function deliveries(): HasMany
     {
         return $this->hasMany(CommunicationDelivery::class);
+    }
+
+    public function attachments(): HasMany
+    {
+        return $this->hasMany(AnnouncementAttachment::class);
     }
 
     public function recipientUser(): BelongsTo

@@ -6,7 +6,7 @@
     @if (session('status'))<p role="status" class="rounded-lg bg-emerald-50 p-4 text-emerald-800">{{ session('status') }}</p>@endif
     @if ($errors->any())
         <div role="alert" class="rounded-lg bg-red-50 p-4 text-red-800">
-            <p class="font-medium">The announcement could not be published.</p>
+            <p class="font-medium">Please correct the highlighted errors.</p>
             <ul class="mt-2 list-inside list-disc">@foreach ($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul>
         </div>
     @endif
@@ -15,9 +15,73 @@
         <label class="grid gap-1 text-sm font-medium md:col-span-2">Title
             <input wire:model="title" required maxlength="160" class="border-slate-300">
         </label>
-        <label class="grid gap-1 text-sm font-medium md:col-span-2">Message
-            <textarea wire:model="body" required maxlength="10000" rows="5" class="border-slate-300"></textarea>
+        <div class="grid gap-2 text-sm font-medium md:col-span-2">
+            <p>Message</p>
+            <div
+                x-data="announcementEditor"
+                x-on:announcement-body-updated.window="setContent($event.detail.body)"
+            >
+                <div role="toolbar" aria-label="Message formatting" class="flex flex-wrap gap-1 rounded-t-md border border-b-0 border-slate-300 bg-slate-50 p-2">
+                    <button type="button" @mousedown.prevent @click="toggleBold" :aria-pressed="toolbar.bold" :class="toolbar.bold ? 'bg-indigo-100' : ''" class="rounded px-2 py-1 font-bold">Bold</button>
+                    <button type="button" @mousedown.prevent @click="toggleItalic" :aria-pressed="toolbar.italic" :class="toolbar.italic ? 'bg-indigo-100' : ''" class="rounded px-2 py-1 italic">Italic</button>
+                    <button type="button" @mousedown.prevent @click="toggleHeading" :aria-pressed="toolbar.heading" :class="toolbar.heading ? 'bg-indigo-100' : ''" class="rounded px-2 py-1">Heading</button>
+                    <button type="button" @mousedown.prevent @click="toggleBulletList" :aria-pressed="toolbar.bulletList" :class="toolbar.bulletList ? 'bg-indigo-100' : ''" class="rounded px-2 py-1">Bullets</button>
+                    <button type="button" @mousedown.prevent @click="toggleOrderedList" :aria-pressed="toolbar.orderedList" :class="toolbar.orderedList ? 'bg-indigo-100' : ''" class="rounded px-2 py-1">Numbered</button>
+                    <button type="button" @mousedown.prevent @click="openLink" :aria-pressed="toolbar.link" :aria-expanded="linkOpen" class="rounded px-2 py-1 underline">Link</button>
+                </div>
+                <div wire:ignore>
+                    <div x-ref="editor"></div>
+                </div>
+                <input x-ref="body" type="hidden" wire:model="body" value="{{ $body }}">
+                <div x-show="linkOpen" class="mt-2 flex flex-wrap items-end gap-2">
+                    <label class="grid min-w-52 flex-1 gap-1">
+                        Link URL
+                        <input x-model="linkUrl" type="url" placeholder="https://example.com" @keydown.enter.prevent="applyLink" class="border-slate-300">
+                    </label>
+                    <button type="button" @click="applyLink" class="rounded-md border border-slate-300 px-3 py-2 text-sm font-semibold">Apply link</button>
+                    <button type="button" @click="linkOpen = false" class="rounded-md border border-slate-300 px-3 py-2 text-sm font-semibold">Cancel</button>
+                </div>
+                <p x-show="linkOpen" class="mt-1 text-xs font-normal text-slate-500">Leave the URL empty to remove a link.</p>
+                <p x-show="linkError" x-text="linkError" role="alert" class="mt-2 font-normal text-red-700"></p>
+            </div>
+            <p class="text-xs font-normal text-slate-500">Formatting is sanitized before delivery. SMS recipients receive the message as plain text.</p>
+        </div>
+        <section class="grid gap-3 rounded-lg border border-slate-200 p-4 md:col-span-2" aria-labelledby="announcement-template-heading">
+            <div>
+                <h3 id="announcement-template-heading" class="font-semibold">Reusable templates</h3>
+                <p class="mt-1 text-sm font-normal text-slate-600">Load a saved title and message, or save the current content for later. Attachments are not included in templates.</p>
+            </div>
+            <label class="grid gap-1 text-sm font-medium">
+                Saved template
+                <select wire:model="selectedTemplateId" class="border-slate-300">
+                    <option value="">Select a template</option>
+                    @foreach ($templates as $template)
+                        <option wire:key="announcement-template-option-{{ $template->id }}" value="{{ $template->id }}">{{ $template->name }}</option>
+                    @endforeach
+                </select>
+                @if ($templates->isEmpty())
+                    <span class="font-normal text-slate-500">No templates saved yet.</span>
+                @endif
+            </label>
+            <div class="flex flex-wrap gap-2">
+                <button type="button" wire:click="loadTemplate" wire:loading.attr="disabled" class="rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold disabled:opacity-50">Load selected</button>
+                <button type="button" wire:click="deleteTemplate" wire:confirm="Delete this reusable announcement template?" wire:loading.attr="disabled" @disabled(! $selectedTemplateId) class="rounded-lg border border-red-300 px-3 py-2 text-sm font-semibold text-red-700 disabled:opacity-50">Delete selected</button>
+            </div>
+            <label class="grid gap-1 text-sm font-medium">Template name
+                <input wire:model="templateName" maxlength="120" class="border-slate-300">
+                @error('templateName')<span role="alert" class="font-normal text-red-700">{{ $message }}</span>@enderror
+            </label>
+            <div class="flex flex-wrap gap-2">
+                <button type="button" wire:click="saveTemplate" wire:loading.attr="disabled" class="rounded-lg border border-indigo-300 px-3 py-2 text-sm font-semibold disabled:opacity-50">Save as new</button>
+                <button type="button" wire:click="updateTemplate" wire:loading.attr="disabled" @disabled(! $selectedTemplateId) class="rounded-lg border border-indigo-300 px-3 py-2 text-sm font-semibold disabled:opacity-50">Update selected</button>
+            </div>
+        </section>
+        <label class="grid gap-1 text-sm font-medium md:col-span-2">Attachments
+            <input wire:model="attachments" type="file" multiple accept=".pdf,.txt,.jpg,.jpeg,.png,.webp" class="border-slate-300">
+            <span class="font-normal text-slate-500">PDF, text, and image files; up to 5 files, 10 MB each. Attachments are available in email and the in-app inbox; SMS itself cannot carry files.</span>
+            @error('attachments.*')<span role="alert" class="font-normal text-red-700">{{ $message }}</span>@enderror
         </label>
+        <p wire:loading wire:target="attachments" class="text-sm text-slate-600 md:col-span-2">Uploading attachments…</p>
         <label class="grid gap-1 text-sm font-medium">Audience
             <select wire:model.live="audienceType" class="border-slate-300">
                 <option value="all">All active users</option>

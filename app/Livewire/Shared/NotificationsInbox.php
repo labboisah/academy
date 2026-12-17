@@ -27,7 +27,10 @@ class NotificationsInbox extends Component
 
         return view('livewire.shared.notifications-inbox', [
             'deliveries' => CommunicationDelivery::query()
-                ->with('announcement:id,title,body,published_at')
+                ->with([
+                    'announcement:id,title,body,message_format,published_at',
+                    'announcement.attachments',
+                ])
                 ->where('user_id', auth()->id())
                 ->where('channel', 'in_app')
                 ->where('status', 'delivered')

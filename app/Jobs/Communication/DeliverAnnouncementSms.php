@@ -3,6 +3,7 @@
 namespace App\Jobs\Communication;
 
 use App\Domain\Communication\Actions\SendSms;
+use App\Domain\Communication\Services\AnnouncementMessageFormatter;
 use App\Models\Announcement;
 use App\Models\CommunicationDelivery;
 use Illuminate\Contracts\Queue\ShouldBeEncrypted;
@@ -29,8 +30,10 @@ class DeliverAnnouncementSms implements ShouldBeEncrypted, ShouldQueue
         public readonly array $deliveryIds,
     ) {}
 
-    public function handle(SendSms $sendSms): void
-    {
+    public function handle(
+        SendSms $sendSms,
+        AnnouncementMessageFormatter $formatter,
+    ): void {
         $deliveryIds = DB::transaction(function (): array {
             $deliveries = CommunicationDelivery::query()
                 ->where('announcement_id', $this->announcementId)
@@ -68,7 +71,10 @@ class DeliverAnnouncementSms implements ShouldBeEncrypted, ShouldQueue
 
         $result = $sendSms->execute(
             $this->phoneNumber,
-            $announcement->title."\n".$announcement->body,
+            $announcement->title."\n".$formatter->toPlainText(
+                $announcement->body,
+                $announcement->message_format,
+            ),
         );
         if (! in_array($result->status, ['accepted', 'simulated'], true)) {
             throw new RuntimeException('The SMS provider returned an unsupported delivery status.');

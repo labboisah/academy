@@ -2,16 +2,19 @@
 
 namespace Tests\Feature;
 
+use App\Domain\Communication\Actions\ManageAnnouncementTemplate;
 use App\Domain\Communication\Actions\PublishAnnouncement;
 use App\Domain\Communication\Actions\RetryCommunicationDelivery;
 use App\Domain\Communication\Actions\SendSms;
 use App\Domain\Communication\Data\SmsDeliveryResult;
+use App\Domain\Communication\Services\AnnouncementMessageFormatter;
 use App\Jobs\Communication\DeliverAnnouncementEmail;
 use App\Jobs\Communication\DeliverAnnouncementSms;
 use App\Livewire\Admin\CommunicationManager;
 use App\Livewire\Shared\NotificationsInbox;
 use App\Mail\Communication\AnnouncementMail;
 use App\Models\Announcement;
+use App\Models\AnnouncementTemplate;
 use App\Models\ApplicantProfile;
 use App\Models\CommunicationDelivery;
 use App\Models\User;
@@ -20,8 +23,11 @@ use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\Queue\ShouldBeEncrypted;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 use RuntimeException;
 use Tests\TestCase;
@@ -144,6 +150,152 @@ class CommunicationTest extends TestCase
 
         $this->assertStringContainsString('&lt;script&gt;', $rendered);
         $this->assertStringNotContainsString("<script>alert('xss')</script>", $rendered);
+    }
+
+    public function test_rich_announcement_content_is_sanitized_before_email_and_in_app_rendering(): void
+    {
+        $this->seed(RolePermissionSeeder::class);
+        $admin = User::factory()->create(['status' => 'active']);
+        $admin->assignRole('Academy Admin');
+        $recipient = User::factory()->create(['status' => 'active']);
+        Queue::fake();
+
+        Livewire::actingAs($admin)
+            ->test(CommunicationManager::class)
+            ->set('title', 'Formatted notice')
+            ->set('body', '<p>Welcome <strong>team</strong>.</p><p><a href="javascript:alert(1)">Unsafe link</a></p><script>alert("bad")</script>')
+            ->set('audienceType', 'user')
+            ->set('audienceValue', (string) $recipient->id)
+            ->call('publish')
+            ->assertHasNoErrors();
+
+        $announcement = Announcement::query()->where('title', 'Formatted notice')->firstOrFail();
+        $this->assertSame('html', $announcement->message_format);
+        $this->assertStringContainsString('<strong>team</strong>', $announcement->body);
+        $this->assertStringNotContainsString('<script', $announcement->body);
+        $this->assertStringNotContainsString('javascript:', $announcement->body);
+
+        $renderedEmail = (new AnnouncementMail($announcement))->render();
+        $this->assertStringContainsString('<strong>team</strong>', $renderedEmail);
+        $this->assertStringNotContainsString('<script', $renderedEmail);
+        $this->assertStringNotContainsString('javascript:', $renderedEmail);
+
+        $this->actingAs($recipient)
+            ->get(route('notifications.index'))
+            ->assertOk()
+            ->assertSee('<strong>team</strong>', false)
+            ->assertDontSee('javascript:');
+    }
+
+    public function test_announcement_templates_can_be_saved_sanitized_loaded_updated_and_deleted(): void
+    {
+        $this->seed(RolePermissionSeeder::class);
+        $admin = User::factory()->create(['status' => 'active']);
+        $admin->assignRole('Academy Admin');
+        $composer = Livewire::actingAs($admin)->test(CommunicationManager::class)
+            ->set('templateName', 'Welcome')
+            ->set('title', 'Welcome to the academy')
+            ->set('body', '<p>Read <strong>this</strong>.</p><script>alert("bad")</script>')
+            ->call('saveTemplate')
+            ->assertHasNoErrors();
+
+        $template = AnnouncementTemplate::query()->firstOrFail();
+        $this->assertSame('html', $template->message_format);
+        $this->assertStringContainsString('<strong>this</strong>', $template->body);
+        $this->assertStringNotContainsString('<script', $template->body);
+
+        $composer->set('title', 'Updated title')
+            ->set('body', '<p>Updated message.</p>')
+            ->call('updateTemplate')
+            ->assertHasNoErrors();
+
+        $this->assertSame('Updated title', $template->fresh()->title);
+
+        $composer->set('title', '')
+            ->set('body', '')
+            ->call('loadTemplate')
+            ->assertHasNoErrors()
+            ->assertSet('title', 'Updated title')
+            ->assertSet('body', '<p>Updated message.</p>');
+
+        $composer->set('title', 'Duplicate template')
+            ->call('saveTemplate')
+            ->assertHasErrors('templateName');
+        $this->assertDatabaseCount('announcement_templates', 1);
+
+        $composer->call('deleteTemplate')->assertHasNoErrors();
+        $this->assertDatabaseCount('announcement_templates', 0);
+    }
+
+    public function test_announcement_attachments_are_emailed_and_only_recipients_or_managers_can_download_them(): void
+    {
+        $this->seed(RolePermissionSeeder::class);
+        Storage::fake('private');
+        $admin = User::factory()->create(['status' => 'active']);
+        $admin->assignRole('Academy Admin');
+        $recipient = User::factory()->create(['status' => 'active']);
+        $otherUser = User::factory()->create(['status' => 'active']);
+        Queue::fake();
+        Mail::fake();
+
+        Livewire::actingAs($admin)
+            ->test(CommunicationManager::class)
+            ->set('title', 'Attachment notice')
+            ->set('body', '<p>See the attached notice.</p>')
+            ->set('audienceType', 'user')
+            ->set('audienceValue', (string) $recipient->id)
+            ->set('attachments', [UploadedFile::fake()->createWithContent('notice.txt', 'private notice')])
+            ->call('publish')
+            ->assertHasNoErrors();
+
+        $announcement = Announcement::query()
+            ->with('attachments')
+            ->where('title', 'Attachment notice')
+            ->firstOrFail();
+        $attachment = $announcement->attachments->sole();
+        Storage::disk('private')->assertExists($attachment->path);
+
+        $delivery = CommunicationDelivery::query()
+            ->where('announcement_id', $announcement->id)
+            ->where('user_id', $recipient->id)
+            ->where('channel', 'email')
+            ->firstOrFail();
+        (new DeliverAnnouncementEmail($delivery->id))->handle();
+        Mail::assertSent(
+            AnnouncementMail::class,
+            fn (AnnouncementMail $mail): bool => count($mail->attachments()) === 1,
+        );
+
+        $this->actingAs($recipient)
+            ->get(route('communications.attachments.download', $attachment->uuid))
+            ->assertDownload('notice.txt');
+        $this->actingAs($otherUser)
+            ->get(route('communications.attachments.download', $attachment->uuid))
+            ->assertNotFound();
+        $this->actingAs($admin)
+            ->get(route('communications.attachments.download', $attachment->uuid))
+            ->assertDownload('notice.txt');
+        Auth::logout();
+        $this->get(route('communications.attachments.download', $attachment->uuid))
+            ->assertRedirect(route('login'));
+    }
+
+    public function test_announcement_uploads_reject_unsupported_and_oversized_attachments(): void
+    {
+        $this->seed(RolePermissionSeeder::class);
+        $admin = User::factory()->create(['status' => 'active']);
+        $admin->assignRole('Academy Admin');
+        $composer = Livewire::actingAs($admin)->test(CommunicationManager::class)
+            ->set('title', 'Invalid attachments')
+            ->set('body', '<p>Test upload validation.</p>')
+            ->set('attachments', [UploadedFile::fake()->create('archive.zip', 2, 'application/zip')])
+            ->call('publish')
+            ->assertHasErrors('attachments.0');
+
+        $composer->set('attachments', [UploadedFile::fake()->create('large.pdf', 10241, 'application/pdf')])
+            ->call('publish')
+            ->assertHasErrors('attachments.0');
+        $this->assertDatabaseCount('announcements', 0);
     }
 
     public function test_only_delivery_recipient_can_mark_their_announcement_as_read(): void
@@ -346,7 +498,7 @@ class CommunicationTest extends TestCase
             ->andReturn(SmsDeliveryResult::accepted('provider-123', 'direct-refund'));
         $job = new DeliverAnnouncementSms($announcement->id, '2348162463010', [$delivery->id]);
 
-        $job->handle($sendSms);
+        $job->handle($sendSms, app(AnnouncementMessageFormatter::class));
 
         $delivery->refresh();
         $this->assertSame('accepted', $delivery->status);
@@ -354,6 +506,36 @@ class CommunicationTest extends TestCase
         $this->assertNotNull($delivery->accepted_at);
         $this->assertNull($delivery->delivered_at);
         $this->assertSame(1, $delivery->attempts);
+    }
+
+    public function test_rich_announcement_sms_is_sent_as_plain_text(): void
+    {
+        $recipient = User::factory()->create(['status' => 'active']);
+        $announcement = Announcement::query()->create([
+            'author_id' => $recipient->id,
+            'title' => 'Orientation',
+            'body' => '<p>Welcome <strong>team</strong>.</p><ul><li>First session</li><li>Bring your ID</li></ul>',
+            'message_format' => 'html',
+            'audience_type' => 'all',
+            'delivery_channel' => 'sms',
+            'published_at' => now(),
+        ]);
+        $delivery = CommunicationDelivery::query()->create([
+            'announcement_id' => $announcement->id,
+            'user_id' => $recipient->id,
+            'channel' => 'sms',
+            'status' => 'pending',
+        ]);
+        $sendSms = $this->mock(SendSms::class);
+        $sendSms->shouldReceive('execute')
+            ->once()
+            ->with('2348162463010', "Orientation\nWelcome team.\nFirst session\nBring your ID")
+            ->andReturn(SmsDeliveryResult::accepted('provider-html', 'direct-refund'));
+
+        (new DeliverAnnouncementSms($announcement->id, '2348162463010', [$delivery->id]))
+            ->handle($sendSms, app(AnnouncementMessageFormatter::class));
+
+        $this->assertSame('accepted', $delivery->fresh()->status);
     }
 
     public function test_sms_failure_records_a_safe_failed_state_without_retrying(): void
@@ -463,6 +645,25 @@ class CommunicationTest extends TestCase
         }
     }
 
+    public function test_user_without_announcement_permission_cannot_save_templates(): void
+    {
+        $this->seed(RolePermissionSeeder::class);
+        $user = User::factory()->create(['status' => 'active']);
+
+        try {
+            app(ManageAnnouncementTemplate::class)->save(
+                $user,
+                null,
+                'Unauthorized template',
+                'Unauthorized title',
+                '<p>Unauthorized message.</p>',
+            );
+            $this->fail('A user without the communication permission must not save templates.');
+        } catch (AuthorizationException) {
+            $this->assertDatabaseCount('announcement_templates', 0);
+        }
+    }
+
     public function test_sms_dry_run_is_recorded_as_simulated_not_accepted(): void
     {
         $recipient = User::factory()->create(['status' => 'active']);
@@ -487,7 +688,7 @@ class CommunicationTest extends TestCase
             ->andReturn(SmsDeliveryResult::simulated('direct-refund'));
         $job = new DeliverAnnouncementSms($announcement->id, '2348162463010', [$delivery->id]);
 
-        $job->handle($sendSms);
+        $job->handle($sendSms, app(AnnouncementMessageFormatter::class));
 
         $delivery->refresh();
         $this->assertSame('simulated', $delivery->status);

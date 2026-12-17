@@ -9,7 +9,23 @@
                 <div class="flex flex-wrap items-start justify-between gap-4">
                     <div>
                         <h2 class="font-semibold">{{ $delivery->announcement->title }}</h2>
-                        <p class="mt-1 whitespace-pre-line text-slate-700">{{ $delivery->announcement->body }}</p>
+                        @if ($delivery->announcement->message_format === 'html')
+                            <div class="mt-1 space-y-2 text-slate-700">{!! $delivery->announcement->body !!}</div>
+                        @else
+                            <p class="mt-1 whitespace-pre-line text-slate-700">{{ $delivery->announcement->body }}</p>
+                        @endif
+                        @if ($delivery->announcement->attachments->isNotEmpty())
+                            <ul class="mt-3 space-y-1 text-sm">
+                                @foreach ($delivery->announcement->attachments as $attachment)
+                                    <li wire:key="announcement-attachment-{{ $attachment->id }}">
+                                        <a
+                                            href="{{ route('communications.attachments.download', $attachment->uuid) }}"
+                                            class="font-medium text-indigo-700 underline"
+                                        >{{ $attachment->original_name }}</a>
+                                    </li>
+                                @endforeach
+                            </ul>
+                        @endif
                         <p class="mt-3 text-xs text-slate-500">{{ $delivery->announcement->published_at?->toDayDateTimeString() }}</p>
                     </div>
                     @if (! $delivery->read_at)

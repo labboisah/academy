@@ -1,5 +1,34 @@
 # Implementation Log
 
+## 2026-12-17 - Enhance the announcement composer
+
+- Added a Tiptap rich-text editor with server-side HTMLPurifier sanitization,
+  shared reusable templates, and validated private attachments.
+- Kept existing audiences and delivery channels; email includes attachments,
+  in-app recipients can download them, and SMS receives plain text.
+- Added focused coverage for sanitization, template lifecycle, attachment
+  validation and authorization, and rich-text SMS conversion.
+- `php artisan test --compact tests/Feature/CommunicationTest.php`: passed,
+  19 tests and 106 assertions.
+- `composer validate --strict`, `vendor/bin/pint --dirty --format agent`,
+  `npm.cmd run build`, and `git diff --check`: passed.
+- Full `php artisan test`: 228 passed; the existing unrelated
+  `LearningTest::test_student_navigation_exposes_student_pages_without_admin_links`
+  failure still expects the removed Certificates link.
+- Composer audit could not reach Packagist due a DNS timeout; Composer reported
+  26 advisories across 7 locked packages, requiring a connected audit before
+  release.
+
+## 2026-12-17 - Extend email verification link lifetime
+
+- Increased the default signed email verification link lifetime from Laravel's
+  60 minutes to 24 hours, configurable through `AUTH_VERIFICATION_EXPIRE`.
+- Updated the verification feature test to use the generated notification URL
+  and cover a valid link at 23 hours and an expired link after 24 hours.
+- `php artisan test --compact tests/Feature/ApplicantRegistrationTest.php`:
+  passed, 7 tests and 57 assertions.
+- `vendor/bin/pint --dirty --format agent` and `git diff --check`: passed.
+
 ## 2026-12-17 - Fix admin application review screen
 
 - Renamed the admissions review Livewire action so it no longer conflicts with

@@ -11,7 +11,6 @@ use Illuminate\Contracts\Mail\Factory as MailFactory;
 use Illuminate\Contracts\Mail\Mailer;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
-use Illuminate\Support\Facades\URL;
 use Livewire\Livewire;
 use Symfony\Component\Mailer\Exception\TransportException;
 use Tests\TestCase;
@@ -66,20 +65,51 @@ class ApplicantRegistrationTest extends TestCase
             ->assertRedirect(route('verification.notice'));
         Notification::assertSentTo($user, VerifyEmail::class);
 
-        $verificationUrl = URL::temporarySignedRoute(
-            'verification.verify',
-            now()->addHour(),
-            [
-                'id' => $user->getKey(),
-                'hash' => sha1($user->getEmailForVerification()),
-            ],
-        );
+        $notification = Notification::sent($user, VerifyEmail::class)->first();
+        $this->assertInstanceOf(VerifyEmail::class, $notification);
+        $verificationUrl = $notification->toMail($user)->actionUrl;
+        $this->assertIsString($verificationUrl);
 
         $this->get($verificationUrl)
             ->assertRedirect(route('admissions.apply'));
 
         $this->assertTrue($user->fresh()->hasVerifiedEmail());
         $this->get(route('admissions.apply'))->assertOk();
+    }
+
+    public function test_email_verification_link_expires_after_24_hours(): void
+    {
+        $this->seed(RolePermissionSeeder::class);
+        Notification::fake();
+        $sentAt = now()->startOfSecond();
+        $this->travelTo($sentAt);
+
+        $stillValidUser = User::factory()->unverified()->create(['status' => 'active']);
+        $expiredUser = User::factory()->unverified()->create(['status' => 'active']);
+        $stillValidUser->sendEmailVerificationNotification();
+        $expiredUser->sendEmailVerificationNotification();
+
+        $stillValidNotification = Notification::sent($stillValidUser, VerifyEmail::class)->first();
+        $expiredNotification = Notification::sent($expiredUser, VerifyEmail::class)->first();
+        $this->assertInstanceOf(VerifyEmail::class, $stillValidNotification);
+        $this->assertInstanceOf(VerifyEmail::class, $expiredNotification);
+
+        $stillValidUrl = $stillValidNotification->toMail($stillValidUser)->actionUrl;
+        $expiredUrl = $expiredNotification->toMail($expiredUser)->actionUrl;
+        $this->assertIsString($stillValidUrl);
+        $this->assertIsString($expiredUrl);
+
+        $this->travelTo($sentAt->copy()->addHours(23));
+        $this->actingAs($stillValidUser)
+            ->get($stillValidUrl)
+            ->assertRedirect(route('admissions.apply'));
+        $this->assertTrue($stillValidUser->fresh()->hasVerifiedEmail());
+
+        $this->travelTo($sentAt->copy()->addHours(25));
+        $this->actingAs($expiredUser)
+            ->get($expiredUrl)
+            ->assertForbidden();
+        $this->assertFalse($expiredUser->fresh()->hasVerifiedEmail());
     }
 
     public function test_verification_resend_returns_json_confirmation_for_the_interactive_form(): void

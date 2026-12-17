@@ -2,23 +2,30 @@
 
 namespace App\Livewire\Admin;
 
+use App\Domain\Communication\Actions\ManageAnnouncementTemplate;
 use App\Domain\Communication\Actions\PublishAnnouncement;
 use App\Domain\Communication\Actions\RetryCommunicationDelivery;
+use App\Domain\Communication\Services\AnnouncementMessageFormatter;
 use App\Models\AdmissionProgramme;
 use App\Models\Announcement;
+use App\Models\AnnouncementTemplate;
 use App\Models\CommunicationDelivery;
 use App\Models\User;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Livewire\Component;
+use Livewire\WithFileUploads;
 use Spatie\Permission\Models\Role;
 
 class CommunicationManager extends Component
 {
+    use WithFileUploads;
+
     public string $title = '';
 
     public string $body = '';
+
+    public array $attachments = [];
 
     public string $audienceType = 'all';
 
@@ -28,17 +35,23 @@ class CommunicationManager extends Component
 
     public string $recipientSearch = '';
 
+    public string $templateName = '';
+
+    public ?int $selectedTemplateId = null;
+
     public function mount(): void
     {
-        abort_unless(auth()->user()?->hasPermissionTo('communication.announcements.manage'), 403);
+        $this->authorizeManagement();
     }
 
     public function publish(PublishAnnouncement $publish): void
     {
-        abort_unless(auth()->user()?->hasPermissionTo('communication.announcements.manage'), 403);
+        $this->authorizeManagement();
         $validated = $this->validate([
             'title' => ['required', 'string', 'max:160'],
-            'body' => ['required', 'string', 'max:10000'],
+            'body' => ['required', 'string', 'max:30000'],
+            'attachments' => ['nullable', 'array', 'max:5'],
+            'attachments.*' => ['required', 'file', 'mimes:pdf,txt,jpg,jpeg,png,webp', 'max:10240'],
             'audienceType' => ['required', Rule::in(['all', 'students', 'instructors', 'role', 'programme', 'user'])],
             'deliveryChannel' => ['required', Rule::in(['email', 'sms'])],
             'audienceValue' => [
@@ -55,21 +68,22 @@ class CommunicationManager extends Component
             ],
         ]);
 
-        $announcement = DB::transaction(function () use ($validated, $publish): Announcement {
-            $announcement = Announcement::query()->create([
-                'author_id' => auth()->id(),
+        $announcement = $publish->execute(
+            auth()->user(),
+            new Announcement([
                 'title' => $validated['title'],
                 'body' => $validated['body'],
+                'message_format' => 'html',
                 'audience_type' => $validated['audienceType'],
                 'audience_value' => $validated['audienceValue'],
                 'delivery_channel' => $validated['deliveryChannel'],
-            ]);
+            ]),
+            $validated['attachments'] ?? [],
+        );
 
-            return $publish->execute(auth()->user(), $announcement);
-        });
-
-        $this->reset(['title', 'body', 'audienceValue', 'recipientSearch']);
+        $this->reset(['title', 'body', 'attachments', 'audienceValue', 'recipientSearch']);
         $this->audienceType = 'all';
+        $this->dispatch('announcement-body-updated', body: '');
         $recipientCount = $announcement->deliveries()
             ->where('channel', $announcement->delivery_channel)
             ->where('status', '!=', 'skipped')
@@ -86,9 +100,69 @@ class CommunicationManager extends Component
         $this->deliveryChannel = 'email';
     }
 
+    public function loadTemplate(AnnouncementMessageFormatter $formatter): void
+    {
+        $this->authorizeManagement();
+        $validated = $this->validate([
+            'selectedTemplateId' => ['required', 'integer', 'exists:announcement_templates,id'],
+        ]);
+        $template = AnnouncementTemplate::query()->findOrFail($validated['selectedTemplateId']);
+
+        $this->title = $template->title;
+        $this->body = $formatter->sanitize($template->body, $template->message_format);
+        $this->templateName = $template->name;
+        $this->dispatch('announcement-body-updated', body: $this->body);
+    }
+
+    public function saveTemplate(ManageAnnouncementTemplate $manage): void
+    {
+        $this->authorizeManagement();
+        $template = $manage->save(
+            auth()->user(),
+            null,
+            $this->templateName,
+            $this->title,
+            $this->body,
+        );
+        $this->selectedTemplateId = $template->id;
+        session()->flash('status', 'Announcement template saved.');
+    }
+
+    public function updateTemplate(ManageAnnouncementTemplate $manage): void
+    {
+        $this->authorizeManagement();
+        $validated = $this->validate([
+            'selectedTemplateId' => ['required', 'integer', 'exists:announcement_templates,id'],
+        ]);
+        $template = AnnouncementTemplate::query()->findOrFail($validated['selectedTemplateId']);
+
+        $template = $manage->save(
+            auth()->user(),
+            $template,
+            $this->templateName,
+            $this->title,
+            $this->body,
+        );
+        $this->selectedTemplateId = $template->id;
+        session()->flash('status', 'Announcement template updated.');
+    }
+
+    public function deleteTemplate(ManageAnnouncementTemplate $manage): void
+    {
+        $this->authorizeManagement();
+        $validated = $this->validate([
+            'selectedTemplateId' => ['required', 'integer', 'exists:announcement_templates,id'],
+        ]);
+        $template = AnnouncementTemplate::query()->findOrFail($validated['selectedTemplateId']);
+
+        $manage->delete(auth()->user(), $template);
+        $this->reset(['selectedTemplateId', 'templateName']);
+        session()->flash('status', 'Announcement template deleted.');
+    }
+
     public function retry(int $deliveryId, RetryCommunicationDelivery $retry): void
     {
-        abort_unless(auth()->user()?->hasPermissionTo('communication.announcements.manage'), 403);
+        $this->authorizeManagement();
         $retry->execute(
             auth()->user(),
             CommunicationDelivery::query()->findOrFail($deliveryId),
@@ -98,9 +172,12 @@ class CommunicationManager extends Component
 
     public function render()
     {
-        abort_unless(auth()->user()?->hasPermissionTo('communication.announcements.manage'), 403);
+        $this->authorizeManagement();
 
         return view('livewire.admin.communication-manager', [
+            'templates' => AnnouncementTemplate::query()
+                ->orderBy('name')
+                ->get(['id', 'name', 'title', 'message_format']),
             'announcements' => Announcement::query()
                 ->withCount([
                     'deliveries as email_deliveries_count' => fn ($query) => $query
@@ -132,6 +209,11 @@ class CommunicationManager extends Component
                 ? User::query()->select(['id', 'name', 'email'])->whereKey($this->audienceValue)->first()
                 : null,
         ]);
+    }
+
+    private function authorizeManagement(): void
+    {
+        abort_unless(auth()->user()?->hasPermissionTo('communication.announcements.manage'), 403);
     }
 
     private function recipientMatches(): Collection
