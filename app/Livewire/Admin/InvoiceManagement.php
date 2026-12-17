@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Admin;
 
+use App\Domain\Finance\Actions\ApplyTuitionInvoiceDiscount;
 use App\Domain\Finance\Actions\CreateServiceInvoice;
 use App\Domain\Finance\Actions\VoidInvoice;
 use App\Models\Invoice;
@@ -26,9 +27,17 @@ class InvoiceManagement extends Component
 
     public string $studentSearch = '';
 
+    public string $invoiceSearch = '';
+
     public ?int $voidInvoiceId = null;
 
     public string $voidReason = '';
+
+    public ?int $discountInvoiceId = null;
+
+    public string $discountPercentage = '';
+
+    public string $discountReason = '';
 
     public function mount(): void
     {
@@ -81,6 +90,51 @@ class InvoiceManagement extends Component
         session()->flash('status', 'Invoice '.$invoice->invoice_number.' voided.');
     }
 
+    public function selectInvoiceForDiscount(int $invoiceId): void
+    {
+        $this->authorizeAccess();
+
+        $invoice = Invoice::query()->findOrFail($invoiceId);
+        if ($invoice->invoice_type !== 'tuition') {
+            abort(404);
+        }
+
+        $this->discountInvoiceId = $invoice->id;
+        $this->reset(['discountPercentage', 'discountReason']);
+    }
+
+    public function applyDiscount(ApplyTuitionInvoiceDiscount $applyDiscount): void
+    {
+        $this->authorizeAccess();
+
+        $validated = $this->validate([
+            'discountInvoiceId' => ['required', 'integer', 'exists:invoices,id'],
+            'discountPercentage' => ['required', 'numeric', 'decimal:0,2', 'min:0.01', 'max:100'],
+            'discountReason' => ['required', 'string', 'max:255'],
+        ]);
+
+        $invoice = $applyDiscount->execute(
+            auth()->user(),
+            Invoice::query()->findOrFail($validated['discountInvoiceId']),
+            $validated['discountPercentage'],
+            $validated['discountReason'],
+        );
+
+        $this->reset(['discountInvoiceId', 'discountPercentage', 'discountReason']);
+        session()->flash('status', 'Discount applied to invoice '.$invoice->invoice_number.'.');
+    }
+
+    public function cancelDiscount(): void
+    {
+        $this->authorizeAccess();
+        $this->reset(['discountInvoiceId', 'discountPercentage', 'discountReason']);
+    }
+
+    public function updatedInvoiceSearch(): void
+    {
+        $this->resetPage(pageName: 'invoices-page');
+    }
+
     public function render(): View
     {
         $this->authorizeAccess();
@@ -97,8 +151,33 @@ class InvoiceManagement extends Component
                     'user',
                     'voider',
                 ])
+                ->withCount([
+                    'payments as unresolved_checkout_count' => fn (Builder $query) => $query
+                        ->whereIn('status', ['pending', 'superseded']),
+                ])
+                ->when($this->invoiceSearch !== '', function (Builder $query): void {
+                    $search = '%'.$this->invoiceSearch.'%';
+                    $query->where(function (Builder $matches) use ($search): void {
+                        $matches
+                            ->where('invoice_number', 'like', $search)
+                            ->orWhereHas('studentEnrolment.student', fn (Builder $student) => $student
+                                ->where('student_number', 'like', $search)
+                                ->orWhereHas('user', fn (Builder $user) => $user->where('name', 'like', $search)))
+                            ->orWhereHas('applicant', fn (Builder $applicant) => $applicant
+                                ->where('first_name', 'like', $search)
+                                ->orWhere('last_name', 'like', $search))
+                            ->orWhereHas('application.applicant', fn (Builder $applicant) => $applicant
+                                ->where('first_name', 'like', $search)
+                                ->orWhere('last_name', 'like', $search));
+                    });
+                })
                 ->latest('id')
                 ->paginate(25, pageName: 'invoices-page'),
+            'discountInvoice' => $this->discountInvoiceId === null
+                ? null
+                : Invoice::query()
+                    ->with(['studentEnrolment.student.user'])
+                    ->find($this->discountInvoiceId),
             'activeEnrolments' => StudentEnrolment::query()
                 ->with(['student.user', 'programme', 'session'])
                 ->where('status', 'active')

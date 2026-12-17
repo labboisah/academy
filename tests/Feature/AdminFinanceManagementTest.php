@@ -102,6 +102,254 @@ class AdminFinanceManagementTest extends TestCase
         $this->assertSame('pending', $invoice->refresh()->status);
     }
 
+    public function test_finance_officer_can_search_and_discount_a_partially_paid_registration_invoice(): void
+    {
+        $enrolment = $this->createEnrolment();
+        $invoice = $this->createInvoice($enrolment);
+        $otherInvoice = $this->createInvoice($enrolment);
+        $financeOfficer = $this->financeOfficer();
+
+        Livewire::actingAs($financeOfficer)
+            ->test(PaymentManagement::class)
+            ->set('invoiceId', $invoice->id)
+            ->set('amount', '100.00')
+            ->set('method', 'cash')
+            ->set('reference', 'REG-INITIAL-100')
+            ->set('receivedAt', now()->toDateString())
+            ->call('recordManualPayment')
+            ->assertHasNoErrors();
+
+        Livewire::actingAs($financeOfficer)
+            ->test(InvoiceManagement::class)
+            ->set('invoiceSearch', $invoice->invoice_number)
+            ->assertSeeText($invoice->invoice_number)
+            ->assertDontSeeText($otherInvoice->invoice_number)
+            ->set('discountInvoiceId', $invoice->id)
+            ->set('discountPercentage', '20.00')
+            ->set('discountReason', 'Registration award')
+            ->call('applyDiscount')
+            ->assertHasNoErrors();
+
+        $this->assertDatabaseHas('discounts', [
+            'invoice_id' => $invoice->id,
+            'discount_type' => 'percentage',
+            'amount' => '20.00',
+            'reason' => 'Registration award',
+            'approved_by' => $financeOfficer->id,
+        ]);
+        $this->assertDatabaseHas('activity_audit_logs', [
+            'actor_id' => $financeOfficer->id,
+            'action' => 'tuition_invoice.discount_applied',
+        ]);
+        $this->assertSame('207.30', $invoice->refresh()->total);
+        $this->assertSame('100.00', $invoice->paid_amount);
+        $this->assertSame('107.30', $invoice->balance);
+    }
+
+    public function test_discount_is_rejected_for_non_registration_invoices(): void
+    {
+        $invoice = $this->createInvoice($this->createEnrolment(), 'service');
+        $financeOfficer = $this->financeOfficer();
+
+        Livewire::actingAs($financeOfficer)
+            ->test(InvoiceManagement::class)
+            ->set('discountInvoiceId', $invoice->id)
+            ->set('discountPercentage', '10.00')
+            ->set('discountReason', 'Service discount')
+            ->call('applyDiscount')
+            ->assertHasErrors('invoice');
+
+        $this->assertDatabaseCount('discounts', 0);
+    }
+
+    public function test_discount_percentage_cannot_exceed_one_hundred(): void
+    {
+        $invoice = $this->createInvoice($this->createEnrolment());
+        $financeOfficer = $this->financeOfficer();
+
+        Livewire::actingAs($financeOfficer)
+            ->test(InvoiceManagement::class)
+            ->set('discountInvoiceId', $invoice->id)
+            ->set('discountPercentage', '100.01')
+            ->set('discountReason', 'Invalid percentage')
+            ->call('applyDiscount')
+            ->assertHasErrors('discountPercentage');
+
+        $this->assertDatabaseCount('discounts', 0);
+    }
+
+    public function test_discount_is_rejected_for_a_fully_paid_registration_invoice(): void
+    {
+        $invoice = $this->createInvoice($this->createEnrolment());
+        $financeOfficer = $this->financeOfficer();
+
+        Livewire::actingAs($financeOfficer)
+            ->test(PaymentManagement::class)
+            ->set('invoiceId', $invoice->id)
+            ->set('amount', '259.13')
+            ->set('method', 'bank_transfer')
+            ->set('reference', 'REG-PAID-259')
+            ->set('receivedAt', now()->toDateString())
+            ->call('recordManualPayment')
+            ->assertHasNoErrors();
+
+        Livewire::actingAs($financeOfficer)
+            ->test(InvoiceManagement::class)
+            ->set('discountInvoiceId', $invoice->id)
+            ->set('discountPercentage', '10.00')
+            ->set('discountReason', 'Late award')
+            ->call('applyDiscount')
+            ->assertHasErrors('invoice');
+
+        $this->assertDatabaseCount('discounts', 0);
+        $this->assertSame('paid', $invoice->refresh()->status);
+    }
+
+    public function test_discount_cannot_reduce_the_total_below_payments_already_made(): void
+    {
+        $invoice = $this->createInvoice($this->createEnrolment());
+        $financeOfficer = $this->financeOfficer();
+
+        Livewire::actingAs($financeOfficer)
+            ->test(PaymentManagement::class)
+            ->set('invoiceId', $invoice->id)
+            ->set('amount', '200.00')
+            ->set('method', 'bank_transfer')
+            ->set('reference', 'REG-PAID-200')
+            ->set('receivedAt', now()->toDateString())
+            ->call('recordManualPayment')
+            ->assertHasNoErrors();
+
+        Livewire::actingAs($financeOfficer)
+            ->test(InvoiceManagement::class)
+            ->set('discountInvoiceId', $invoice->id)
+            ->set('discountPercentage', '50.00')
+            ->set('discountReason', 'Large award')
+            ->call('applyDiscount')
+            ->assertHasErrors('percentage');
+
+        $this->assertDatabaseCount('discounts', 0);
+        $this->assertSame('259.13', $invoice->refresh()->total);
+        $this->assertSame('200.00', $invoice->paid_amount);
+        $this->assertSame('59.13', $invoice->balance);
+    }
+
+    public function test_discount_is_rejected_while_a_provider_checkout_is_unresolved(): void
+    {
+        $enrolment = $this->createEnrolment();
+        $invoice = $this->createInvoice($enrolment);
+        Payment::query()->create([
+            'provider' => 'paystack',
+            'provider_reference' => 'REG-PENDING-DISCOUNT',
+            'idempotency_key' => 'reg-pending-discount',
+            'currency' => 'NGN',
+            'amount' => '100.00',
+            'status' => 'pending',
+            'student_enrolment_id' => $enrolment->id,
+            'invoice_id' => $invoice->id,
+        ]);
+        $financeOfficer = $this->financeOfficer();
+
+        Livewire::actingAs($financeOfficer)
+            ->test(InvoiceManagement::class)
+            ->set('discountInvoiceId', $invoice->id)
+            ->set('discountPercentage', '10.00')
+            ->set('discountReason', 'Registration award')
+            ->call('applyDiscount')
+            ->assertHasErrors('invoice');
+
+        $this->assertDatabaseCount('discounts', 0);
+    }
+
+    public function test_admin_manual_payments_cannot_split_non_registration_invoices(): void
+    {
+        $invoice = $this->createInvoice($this->createEnrolment(), 'service');
+        $financeOfficer = $this->financeOfficer();
+
+        Livewire::actingAs($financeOfficer)
+            ->test(PaymentManagement::class)
+            ->set('invoiceId', $invoice->id)
+            ->set('amount', '50.00')
+            ->set('method', 'cash')
+            ->set('reference', 'SERVICE-PARTIAL')
+            ->set('receivedAt', now()->toDateString())
+            ->call('recordManualPayment')
+            ->assertHasErrors('amount');
+
+        $this->assertDatabaseCount('payments', 0);
+    }
+
+    public function test_admin_manual_payments_cannot_split_application_fees(): void
+    {
+        $enrolment = $this->createEnrolment();
+        $application = $enrolment->student->application;
+        $invoice = Invoice::query()->create([
+            'application_id' => $application->id,
+            'applicant_profile_id' => $application->applicant_profile_id,
+            'user_id' => $application->applicant->user_id,
+            'invoice_number' => 'INV-APP-'.fake()->unique()->numerify('######'),
+            'invoice_type' => 'application',
+            'currency' => 'NGN',
+            'subtotal' => '0.00',
+            'discount_total' => '0.00',
+            'total' => '0.00',
+            'paid_amount' => '0.00',
+            'balance' => '0.00',
+            'status' => 'pending',
+        ]);
+        InvoiceItem::query()->create([
+            'invoice_id' => $invoice->id,
+            'description' => 'Application fee',
+            'fee_type' => 'application',
+            'quantity' => '1.00',
+            'unit_amount' => '100.00',
+            'line_total' => '100.00',
+        ]);
+        $financeOfficer = $this->financeOfficer();
+
+        Livewire::actingAs($financeOfficer)
+            ->test(PaymentManagement::class)
+            ->set('invoiceId', $invoice->id)
+            ->set('amount', '50.00')
+            ->set('method', 'cash')
+            ->set('reference', 'APPLICATION-PARTIAL')
+            ->set('receivedAt', now()->toDateString())
+            ->call('recordManualPayment')
+            ->assertHasErrors('amount');
+
+        $this->assertDatabaseCount('payments', 0);
+    }
+
+    public function test_admin_manual_registration_payments_stop_after_three_successful_payments(): void
+    {
+        $invoice = $this->createInvoice($this->createEnrolment());
+        $financeOfficer = $this->financeOfficer();
+        $payments = Livewire::actingAs($financeOfficer)->test(PaymentManagement::class);
+
+        foreach (['REG-INSTALLMENT-1', 'REG-INSTALLMENT-2', 'REG-INSTALLMENT-3'] as $reference) {
+            $payments
+                ->set('invoiceId', $invoice->id)
+                ->set('amount', '50.00')
+                ->set('method', 'cash')
+                ->set('reference', $reference)
+                ->set('receivedAt', now()->toDateString())
+                ->call('recordManualPayment')
+                ->assertHasNoErrors();
+        }
+
+        $payments
+            ->set('invoiceId', $invoice->id)
+            ->set('amount', '50.00')
+            ->set('method', 'cash')
+            ->set('reference', 'REG-INSTALLMENT-4')
+            ->set('receivedAt', now()->toDateString())
+            ->call('recordManualPayment')
+            ->assertHasErrors('amount');
+
+        $this->assertDatabaseCount('payments', 3);
+        $this->assertSame('150.00', $invoice->refresh()->paid_amount);
+    }
+
     public function test_finance_officer_can_create_configured_service_invoice_for_active_enrolment(): void
     {
         $enrolment = $this->createEnrolment();
@@ -329,11 +577,12 @@ class AdminFinanceManagementTest extends TestCase
         ]);
     }
 
-    private function createInvoice(StudentEnrolment $enrolment): Invoice
+    private function createInvoice(StudentEnrolment $enrolment, string $invoiceType = 'tuition'): Invoice
     {
         $invoice = Invoice::query()->create([
             'student_enrolment_id' => $enrolment->id,
             'invoice_number' => 'INV-'.fake()->unique()->numerify('######'),
+            'invoice_type' => $invoiceType,
             'currency' => 'NGN',
             'subtotal' => '0.00',
             'discount_total' => '0.00',
@@ -344,8 +593,8 @@ class AdminFinanceManagementTest extends TestCase
         ]);
         InvoiceItem::query()->create([
             'invoice_id' => $invoice->id,
-            'description' => 'Tuition',
-            'fee_type' => 'tuition',
+            'description' => ucfirst($invoiceType),
+            'fee_type' => $invoiceType,
             'quantity' => '1.00',
             'unit_amount' => '250.00',
             'line_total' => '250.00',

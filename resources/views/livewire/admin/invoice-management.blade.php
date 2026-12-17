@@ -70,10 +70,46 @@
         </form>
     </section>
 
+    @if ($discountInvoice)
+        <section class="rounded-xl border border-indigo-200 bg-indigo-50/50 p-6">
+            <div class="flex flex-wrap items-start justify-between gap-4">
+                <div>
+                    <h2 class="text-xl font-semibold">Apply registration discount</h2>
+                    <p class="mt-1 text-sm text-slate-600">
+                        {{ $discountInvoice->invoice_number }}
+                        — {{ $discountInvoice->studentEnrolment?->student?->user?->name ?? 'Student' }}
+                        — balance {{ $discountInvoice->currency }} {{ $discountInvoice->balance }}
+                    </p>
+                </div>
+                <button type="button" wire:click="cancelDiscount" class="rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium hover:bg-white">
+                    Cancel
+                </button>
+            </div>
+            <form wire:submit="applyDiscount" class="mt-5 grid gap-4 md:grid-cols-2">
+                <label class="grid gap-1 text-sm font-medium">Discount percentage
+                    <input wire:model="discountPercentage" type="number" min="0.01" max="100" step="0.01" required class="border-slate-300">
+                </label>
+                <label class="grid gap-1 text-sm font-medium md:col-span-2">Reason
+                    <textarea wire:model="discountReason" maxlength="255" rows="2" required class="border-slate-300"></textarea>
+                </label>
+                <button type="submit" class="w-fit rounded-lg bg-indigo-700 px-4 py-2 font-semibold text-white hover:bg-indigo-800 disabled:opacity-50" wire:loading.attr="disabled">
+                    Apply discount
+                </button>
+                <span wire:loading class="self-center text-sm text-slate-500">Applying discount…</span>
+            </form>
+        </section>
+    @endif
+
     <section class="overflow-x-auto rounded-xl border border-slate-200 bg-white">
-        <h2 class="p-6 text-xl font-semibold">Invoice register</h2>
+        <div class="flex flex-wrap items-end justify-between gap-4 p-6">
+            <h2 class="text-xl font-semibold">Invoice register</h2>
+            <label class="grid gap-1 text-sm font-medium">
+                Search invoices
+                <input wire:model.live.debounce.300ms="invoiceSearch" type="search" placeholder="Invoice number or recipient" class="border-slate-300">
+            </label>
+        </div>
         <table class="min-w-full divide-y divide-slate-200 text-sm">
-            <caption class="sr-only">All invoices, billed recipients, totals, outstanding balances and statuses</caption>
+            <caption class="sr-only">Academy invoices, billed recipients, totals, outstanding balances, statuses, and actions</caption>
             <thead class="bg-slate-50 text-left">
                 <tr>
                     <th scope="col" class="px-4 py-3">Invoice</th>
@@ -85,6 +121,7 @@
                     <th scope="col" class="px-4 py-3">Status</th>
                     <th scope="col" class="px-4 py-3">Due</th>
                     <th scope="col" class="px-4 py-3">Void details</th>
+                    <th scope="col" class="px-4 py-3">Actions</th>
                 </tr>
             </thead>
             <tbody class="divide-y divide-slate-100">
@@ -95,7 +132,7 @@
                         <th scope="row" class="whitespace-nowrap px-4 py-3 font-medium">{{ $invoice->invoice_number }}</th>
                         <td class="px-4 py-3">{{ $recipient }}</td>
                         <td class="min-w-48 px-4 py-3">
-                            {{ match ($invoice->invoice_type) { 'application' => 'Application fee', 'service' => 'Service', default => 'Tuition' } }}
+                            {{ match ($invoice->invoice_type) { 'application' => 'Application fee', 'service' => 'Service', 'tuition' => 'Registration fee', default => 'Tuition' } }}
                             @if ($invoice->invoice_type === 'service')
                                 <span class="block text-xs text-slate-500">{{ $invoice->items->pluck('description')->implode(', ') }}</span>
                             @endif
@@ -115,9 +152,22 @@
                                 <span class="text-slate-500">—</span>
                             @endif
                         </td>
+                        <td class="min-w-40 px-4 py-3">
+                            @if ($invoice->invoice_type === 'tuition' && $invoice->status !== 'void' && $invoice->balance !== '0.00')
+                                @if ($invoice->unresolved_checkout_count === 0)
+                                    <button type="button" wire:click="selectInvoiceForDiscount({{ $invoice->id }})" class="rounded-lg border border-indigo-300 px-3 py-2 font-medium text-indigo-700 hover:bg-indigo-50">
+                                        Add discount
+                                    </button>
+                                @else
+                                    <span class="text-xs text-slate-500">Resolve active checkout first</span>
+                                @endif
+                            @else
+                                <span class="text-slate-500">—</span>
+                            @endif
+                        </td>
                     </tr>
                 @empty
-                    <tr><td class="px-4 py-6 text-slate-500" colspan="9">No invoices have been created.</td></tr>
+                    <tr><td class="px-4 py-6 text-slate-500" colspan="10">No invoices match this search.</td></tr>
                 @endforelse
             </tbody>
         </table>

@@ -18,6 +18,7 @@ class RecordManualPayment
     public function __construct(
         private readonly AllocatePayment $allocatePayment,
         private readonly InvoiceCalculator $calculator,
+        private readonly EnsureTuitionInstallmentCapacity $installmentCapacity,
         private readonly RecordActivity $activity,
     ) {}
 
@@ -71,6 +72,22 @@ class RecordManualPayment
                 throw ValidationException::withMessages([
                     'amount' => 'The payment cannot exceed the invoice balance.',
                 ]);
+            }
+
+            if ($lockedInvoice->invoice_type === 'tuition') {
+                $this->installmentCapacity->assertAvailable($lockedInvoice);
+            } else {
+                if (! $paymentAmount->isEqualTo($balance)) {
+                    throw ValidationException::withMessages([
+                        'amount' => 'Only registration invoices can be paid in installments.',
+                    ]);
+                }
+
+                if ($lockedInvoice->payments()->whereIn('status', ['pending', 'superseded', 'successful'])->exists()) {
+                    throw ValidationException::withMessages([
+                        'invoice' => 'Resolve the existing payment before recording a full payment for this invoice.',
+                    ]);
+                }
             }
 
             $payment = Payment::query()->create([

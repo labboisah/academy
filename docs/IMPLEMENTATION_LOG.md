@@ -1,5 +1,24 @@
 # Implementation Log
 
+## 2026-12-17 - Registration discounts and installments
+
+- Added audited percentage discounts for outstanding post-admission tuition
+  invoices, recalculating gateway charges and taxes while preserving payments
+  already allocated.
+- Added searchable admin invoice discounts with safeguards for paid invoices,
+  active checkouts, subtotal limits, and discounts that would create a credit.
+- Added flexible student tuition payments and a three-payment limit shared by
+  online and manual payments; unresolved provider checkouts reserve a slot.
+- Kept application and service invoices single-payment and updated finance
+  documentation and decisions.
+- `php artisan test --compact tests/Feature/AdminFinanceManagementTest.php tests/Feature/FinanceTest.php tests/Feature/ApplicationPaymentTest.php`:
+  passed, 48 tests and 253 assertions.
+- `vendor/bin/pint --dirty --format agent` and `composer validate --strict`:
+  passed.
+- `npm.cmd run build`: passed; Vite reported the existing optional `fontaine`
+  warning.
+- `git diff --check`: passed.
+
 ## 2026-12-15 - Academy dashboard statistics
 
 - Added permission-scoped dashboard totals for programmes, courses, students,

@@ -147,6 +147,25 @@ class FinanceTest extends TestCase
         $this->assertSame('233.22', $values['balance']);
     }
 
+    public function test_invoice_calculation_applies_percentage_discounts_to_the_subtotal(): void
+    {
+        $invoice = $this->createInvoice();
+        Discount::query()->create([
+            'invoice_id' => $invoice->id,
+            'reason' => 'Registration award',
+            'discount_type' => 'percentage',
+            'amount' => '20.00',
+        ]);
+
+        $values = app(InvoiceCalculator::class)->execute($invoice);
+
+        $this->assertSame('50.00', $values['discount_total']);
+        $this->assertSame('4.00', $values['gateway_charge']);
+        $this->assertSame('0.30', $values['gateway_vat']);
+        $this->assertSame('3.00', $values['academy_vat']);
+        $this->assertSame('207.30', $values['total']);
+    }
+
     public function test_partial_and_overallocation_are_rejected(): void
     {
         $invoice = $this->createInvoice();
@@ -510,6 +529,127 @@ class FinanceTest extends TestCase
         );
     }
 
+    public function test_student_can_start_a_flexible_partial_tuition_checkout(): void
+    {
+        config([
+            'services.paystack.secret' => 'test-secret',
+            'finance.default_provider' => 'paystack',
+        ]);
+        Http::preventStrayRequests();
+        Http::fake(function (ClientRequest $request) {
+            if (str_ends_with($request->url(), '/transaction/initialize')) {
+                return Http::response([
+                    'status' => true,
+                    'data' => [
+                        'authorization_url' => 'https://checkout.paystack.test/partial',
+                        'reference' => $request['reference'],
+                    ],
+                ]);
+            }
+
+            return Http::response([], 404);
+        });
+        $invoice = $this->createInvoice();
+
+        $this->actingAs($this->studentUser)
+            ->get(route('student.finance'))
+            ->assertOk()
+            ->assertSee('name="amount"', false)
+            ->assertSeeText('Successful payments: 0 of 3');
+
+        $this->actingAs($this->studentUser)
+            ->post(route('student.invoices.checkout', $invoice), ['amount' => '100.00'])
+            ->assertRedirect('https://checkout.paystack.test/partial');
+
+        $this->assertDatabaseHas('payments', [
+            'invoice_id' => $invoice->id,
+            'amount' => '100.00',
+            'status' => 'pending',
+        ]);
+        Http::assertSent(fn (ClientRequest $request): bool => str_ends_with(
+            $request->url(),
+            '/transaction/initialize',
+        ) && $request['amount'] === 10000);
+    }
+
+    public function test_service_invoice_checkout_must_remain_full_balance(): void
+    {
+        Http::preventStrayRequests();
+        $invoice = $this->createInvoice('service');
+
+        $this->actingAs($this->studentUser)
+            ->post(route('student.invoices.checkout', $invoice), ['amount' => '100.00'])
+            ->assertSessionHasErrors('amount');
+
+        $this->assertDatabaseCount('payments', 0);
+    }
+
+    public function test_tuition_payment_cannot_exceed_the_outstanding_balance(): void
+    {
+        Http::preventStrayRequests();
+        $invoice = $this->createInvoice();
+
+        $this->actingAs($this->studentUser)
+            ->post(route('student.invoices.checkout', $invoice), ['amount' => '259.14'])
+            ->assertSessionHasErrors('amount');
+
+        $this->assertDatabaseCount('payments', 0);
+    }
+
+    public function test_registration_checkout_cannot_exceed_three_successful_or_reserved_payments(): void
+    {
+        config([
+            'services.paystack.secret' => 'test-secret',
+            'finance.default_provider' => 'paystack',
+        ]);
+        Http::preventStrayRequests();
+        Http::fake(function (ClientRequest $request) {
+            if (str_ends_with($request->url(), '/transaction/initialize')) {
+                return Http::response([
+                    'status' => true,
+                    'data' => [
+                        'authorization_url' => 'https://checkout.paystack.test/third',
+                        'reference' => $request['reference'],
+                    ],
+                ]);
+            }
+
+            return Http::response([], 404);
+        });
+        $invoice = $this->createInvoice();
+
+        foreach (['MANUAL-1', 'MANUAL-2'] as $reference) {
+            $payment = Payment::query()->create([
+                'provider' => 'manual',
+                'provider_reference' => $reference,
+                'idempotency_key' => 'manual:'.$reference,
+                'currency' => $invoice->currency,
+                'amount' => '70.00',
+                'status' => 'successful',
+                'student_enrolment_id' => $this->enrolment->id,
+                'invoice_id' => $invoice->id,
+            ]);
+
+            app(AllocatePayment::class)->execute($payment, $invoice, '70.00');
+        }
+
+        $this->actingAs($this->studentUser)
+            ->post(route('student.invoices.checkout', $invoice), ['amount' => '50.00'])
+            ->assertRedirect('https://checkout.paystack.test/third');
+
+        $this->actingAs($this->studentUser)
+            ->post(route('student.invoices.checkout', $invoice), ['amount' => '40.00'])
+            ->assertSessionHasErrors('amount');
+
+        $this->assertDatabaseCount('payments', 3);
+        $this->assertDatabaseHas('payments', [
+            'invoice_id' => $invoice->id,
+            'provider' => 'paystack',
+            'amount' => '50.00',
+            'status' => 'pending',
+        ]);
+    }
+
     public function test_student_return_marks_a_failed_payment_and_allows_a_new_checkout(): void
     {
         config([
@@ -680,11 +820,12 @@ class FinanceTest extends TestCase
         );
     }
 
-    private function createInvoice(): Invoice
+    private function createInvoice(string $invoiceType = 'tuition'): Invoice
     {
         $invoice = Invoice::query()->create([
             'student_enrolment_id' => $this->enrolment->id,
             'invoice_number' => 'INV-'.fake()->unique()->numerify('######'),
+            'invoice_type' => $invoiceType,
             'currency' => 'NGN',
             'subtotal' => '0.00',
             'discount_total' => '0.00',
@@ -695,8 +836,8 @@ class FinanceTest extends TestCase
         ]);
         InvoiceItem::query()->create([
             'invoice_id' => $invoice->id,
-            'description' => 'Tuition',
-            'fee_type' => 'tuition',
+            'description' => ucfirst($invoiceType),
+            'fee_type' => $invoiceType,
             'quantity' => '2',
             'unit_amount' => '125.00',
             'line_total' => '250.00',

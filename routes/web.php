@@ -579,8 +579,17 @@ Route::middleware(['auth', 'active', 'role:Student|Super Admin|Academy Admin'])-
     Route::post('/invoices/{invoice}/checkout', function (
         Invoice $invoice,
         StartInvoicePayment $startPayment,
+        Request $request,
     ) {
-        return redirect()->away($startPayment->execute(auth()->user(), $invoice));
+        $validated = $request->validate([
+            'amount' => ['nullable', 'numeric', 'decimal:0,2', 'min:0.01', 'max:9999999999999.99'],
+        ]);
+
+        return redirect()->away($startPayment->execute(
+            auth()->user(),
+            $invoice,
+            $validated['amount'] ?? null,
+        ));
     })->name('invoices.checkout');
     Route::get('/payments/{payment}/return', function (
         Payment $payment,

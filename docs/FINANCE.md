@@ -48,6 +48,30 @@ invoices without allocations or pending, superseded, or successful payments
 can be voided; voiding records the actor, time, and reason and sets the balance
 to zero. Voided invoices cannot be paid.
 
+## Registration discounts and installments
+
+Post-admission tuition invoices are the registration-fee invoices eligible for
+percentage discounts and installment payments. Application and service
+invoices are excluded from this workflow.
+
+Finance staff can search the invoice register and apply a percentage discount
+with a reason. The percentage is calculated against the original invoice
+subtotal before gateway charges and taxes; multiple discount records are
+additive against that same subtotal. Discounts recalculate the payable total
+and outstanding balance while preserving allocated payments. A discount is
+rejected for a non-registration or fully paid invoice, while a provider
+checkout is pending or unresolved, when discounts would exceed the subtotal,
+or when the new payable total would be less than the amount already paid.
+Each applied discount records its approver and audit activity.
+
+Students may choose any positive payment amount up to the remaining balance
+for a registration invoice, with no more than three successful payments per
+invoice across online and manual methods. Pending and superseded provider
+checkouts reserve a payment slot until their outcome is resolved; failed
+checkouts do not count. This prevents a delayed provider callback or concurrent
+checkout from exceeding the three-payment limit. Application and service
+invoices remain single-payment and must be settled in full.
+
 Candidates can view invoices belonging to their own account or the currently
 selected managed child. Application, tuition, and service invoices appear in the same
 invoice history, with status, downloadable PDF, and charge breakdown.

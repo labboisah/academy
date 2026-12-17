@@ -32,7 +32,15 @@ class InvoiceCalculator
 
         $discount = BigDecimal::of('0');
         foreach (Discount::query()->where('invoice_id', $invoice->id)->get() as $discountRecord) {
-            $discount = $discount->plus(BigDecimal::of((string) $discountRecord->amount));
+            $discountAmount = BigDecimal::of((string) $discountRecord->amount);
+
+            if ($discountRecord->discount_type === 'percentage') {
+                $discountAmount = $subtotal
+                    ->multipliedBy($discountAmount)
+                    ->dividedBy(100, 2, RoundingMode::HalfUp);
+            }
+
+            $discount = $discount->plus($discountAmount);
         }
 
         $paid = BigDecimal::of('0');
