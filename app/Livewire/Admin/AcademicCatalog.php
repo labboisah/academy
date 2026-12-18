@@ -306,6 +306,10 @@ class AcademicCatalog extends Component
             'programme.status' => ['required', Rule::in(['active', 'inactive', 'draft', 'archived'])],
         ])['programme'];
 
+        if ($data['skills_mode'] === 'specific') {
+            $data['fee_amount'] = null;
+        }
+
         $record = $this->recordId
             ? AdmissionProgramme::query()->findOrFail($this->recordId)
             : new AdmissionProgramme;

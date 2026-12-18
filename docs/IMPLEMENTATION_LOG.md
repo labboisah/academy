@@ -1100,3 +1100,10 @@
 - Validation: `composer validate --strict`, `vendor\bin\pint --test`, production asset build, and `git diff --check` passed. Full suite: 239 of 240 tests passed; the remaining known unrelated `LearningTest::test_student_navigation_exposes_student_pages_without_admin_links` still expects the removed Certificates link. The asset build emitted the existing optional `fontaine` warning.
 - Deployment: Apply the new admission document tables migration before deployment.
 - Completion status: Complete; the one unrelated navigation assertion remains failing.
+
+## 2026-12-18 - Specific Skills programme fee persistence
+
+- Root cause: The hidden programme-level fee field remained an empty string in the Livewire state, and the empty string was persisted to a nullable decimal column for Specific Skills programmes.
+- Scope completed: Normalize the programme-level fee to `NULL` when saving a Specific Skills programme, including when changing an existing General Skills programme.
+- Scope not changed: Specific Skills tuition remains configured on each programme skill, consistent with the existing pricing decision.
+- Tests and verification: The regression test failed before the fix with `fee_amount` saved as an empty string. `AcademicCatalogTest` passed (9 tests, 109 assertions) after the fix; Pint and `git diff --check` passed.

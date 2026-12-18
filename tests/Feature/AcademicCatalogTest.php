@@ -99,6 +99,38 @@ class AcademicCatalogTest extends TestCase
         $this->actingAs($admin)->get('/admin/academics/workspace')->assertNotFound();
     }
 
+    public function test_specific_skills_programme_can_be_created_without_general_tuition_fee(): void
+    {
+        $admin = $this->admin();
+        $family = ProgrammeFamily::query()->create([
+            'name' => 'Technology',
+            'code' => 'TECH',
+            'application_fee' => '3000.00',
+            'fee_currency' => 'NGN',
+            'status' => 'active',
+        ]);
+
+        Livewire::actingAs($admin)
+            ->test(AcademicCatalog::class, ['section' => 'programmes'])
+            ->call('startCreate')
+            ->set('programme.programme_family_id', $family->id)
+            ->set('programme.name', 'Basic Digital Literacy')
+            ->set('programme.code', 'BADIL')
+            ->set('programme.summary', 'Essential computer and digital skills')
+            ->set('programme.duration_months', 1)
+            ->set('programme.skills_mode', 'specific')
+            ->set('programme.fee_currency', 'NGN')
+            ->set('programme.status', 'active')
+            ->call('save')
+            ->assertHasNoErrors();
+
+        $this->assertDatabaseHas('admission_programmes', [
+            'name' => 'Basic Digital Literacy',
+            'skills_mode' => 'specific',
+            'fee_amount' => null,
+        ]);
+    }
+
     public function test_programme_course_module_and_batch_records_can_be_created_edited_and_deleted(): void
     {
         $admin = $this->admin();
@@ -140,6 +172,7 @@ class AcademicCatalogTest extends TestCase
             'id' => $programme->id,
             'name' => 'Advanced Web Development',
             'skills_mode' => 'specific',
+            'fee_amount' => null,
         ]);
 
         $skillForm = Livewire::actingAs($admin)
