@@ -25,10 +25,11 @@
 6. Required documents are kept on the `private` disk. Minor applicants must
    provide guardian details and guardian consent.
 7. Submission records the candidate's consent and a unique application
-   reference. The candidate can download an acknowledgement slip from their
-   authenticated application page.
-8. An authorized admissions user moves the application to `Under Review` and
-   records `Approved` or `Rejected`.
+   reference and automatically places it `Under Review`. The candidate can
+   download an acknowledgement slip from their authenticated application
+   page.
+8. An authorized admissions user records `Approved` or `Rejected` with a
+   reason.
 9. Approval conversion links or creates one student record and creates one
    programme/session enrolment inside a transaction. Re-running conversion
    returns the existing student and creates no duplicate.

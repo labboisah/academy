@@ -457,7 +457,7 @@ class ApplicantAdmissionsFlowTest extends TestCase
             ->assertRedirect(route('admissions.applications'));
 
         $application->refresh();
-        $this->assertSame('Submitted', $application->status);
+        $this->assertSame('Under Review', $application->status);
         $this->assertSame('125.50', $application->tuition_total);
         $this->assertSame($user->id, $application->applicant->user_id);
         $this->assertTrue($application->student_consent);
@@ -466,6 +466,12 @@ class ApplicantAdmissionsFlowTest extends TestCase
         $this->assertNotNull($application->consented_at);
         $this->assertSame('NGN', $application->tuition_currency);
         $this->assertSame(7, $application->training_duration_weeks);
+        $this->assertDatabaseHas('application_status_histories', [
+            'application_id' => $application->id,
+            'from_status' => 'In Progress',
+            'to_status' => 'Under Review',
+            'actor_id' => $user->id,
+        ]);
         $this->assertDatabaseHas('application_skills', [
             'application_id' => $application->id,
             'programme_skill_id' => $selectedSkill->id,

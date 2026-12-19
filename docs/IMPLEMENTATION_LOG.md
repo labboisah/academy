@@ -18,6 +18,14 @@
 - Added coverage for successful two-step approval and visible feedback when a
   Submitted application is incorrectly approved directly.
 
+## 2026-12-19 - Automatically place submissions Under Review
+
+- New application submissions now enter `Under Review` immediately and write
+  that initial status to application history.
+- Admissions staff can directly approve or reject newly submitted applications
+  with a reason; the separate manual Under Review step is no longer needed.
+- Updated the submission-flow test and admissions workflow documentation.
+
 ## 2026-12-19 - Approved application email and SMS notification
 
 - Added an approval-triggered queued Laravel notification with mail and SMS

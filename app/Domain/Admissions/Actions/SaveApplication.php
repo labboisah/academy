@@ -126,7 +126,7 @@ class SaveApplication
                     'guardian_consent' => (bool) ($data['guardian_consent'] ?? false),
                     'consent_version' => 'admissions-2026-12-13-v1',
                     'consented_at' => now(),
-                    'status' => 'Submitted',
+                    'status' => 'Under Review',
                     'submitted_at' => now(),
                 ]);
             }
@@ -136,7 +136,7 @@ class SaveApplication
             if ($submit) {
                 $application->histories()->create([
                     'from_status' => 'In Progress',
-                    'to_status' => 'Submitted',
+                    'to_status' => 'Under Review',
                     'actor_id' => $actor->id,
                     'created_at' => now(),
                 ]);
