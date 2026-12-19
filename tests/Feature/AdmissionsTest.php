@@ -314,7 +314,17 @@ class AdmissionsTest extends TestCase
             'Registration requirements satisfied',
         );
 
-        Notification::assertSentOnDemand(ApplicationApprovedNotification::class);
+        Notification::assertSentOnDemand(
+            ApplicationApprovedNotification::class,
+            fn (
+                ApplicationApprovedNotification $notification,
+                array $channels,
+                AnonymousNotifiable $notifiable,
+            ): bool => $notification->application->is($application)
+                && $channels === ['mail', 'sms']
+                && $notifiable->routes['mail'] === $application->applicant->email
+                && $notifiable->routes['sms'] === $application->applicant->phone,
+        );
 
         $notification = new ApplicationApprovedNotification($application->refresh());
         $mail = $notification->toMail(new AnonymousNotifiable);
