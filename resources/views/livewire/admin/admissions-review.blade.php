@@ -27,7 +27,7 @@
                         <td class="px-4 py-3">{{ $application->session->name }}</td>
                         <td class="px-4 py-3">{{ $application->status }}</td>
                         <td class="px-4 py-3">
-                            <button type="button" wire:click="$set('applicationId', {{ $application->id }})" class="text-indigo-700">Select</button>
+                            <button type="button" wire:click="viewApplication({{ $application->id }})" wire:loading.attr="disabled" class="font-semibold text-indigo-700 disabled:opacity-50">View</button>
                         </td>
                     </tr>
                 @empty
@@ -96,7 +96,7 @@
             </div>
             <div class="mt-4 grid gap-4 sm:grid-cols-3">
                 <label class="grid gap-1 text-sm">Status
-                    <select wire:model="actionStatus" class="rounded-md border-slate-300">
+                    <select wire:model.change="actionStatus" class="rounded-md border-slate-300">
                         <option value="">Select</option>
                         <option value="Under Review">Under Review</option>
                         <option value="Approved">Approved</option>
@@ -110,8 +110,20 @@
             @error('actionStatus')<p class="mt-2 text-sm text-red-700">{{ $message }}</p>@enderror
             @error('reason')<p class="mt-2 text-sm text-red-700">{{ $message }}</p>@enderror
             <div class="mt-4 flex flex-wrap gap-3">
-                <button type="button" wire:click="updateApplicationStatus" class="rounded-md bg-indigo-700 px-4 py-2 text-sm text-white">Update status</button>
-                <button type="button" wire:click="convert" class="rounded-md border border-indigo-700 px-4 py-2 text-sm text-indigo-700">Convert to student</button>
+                <button type="button" wire:click="updateApplicationStatus()" wire:loading.attr="disabled" wire:target="updateApplicationStatus" class="rounded-md bg-indigo-700 px-4 py-2 text-sm text-white disabled:opacity-50">
+                    <span wire:loading.remove wire:target="updateApplicationStatus">Update status</span>
+                    <span wire:loading wire:target="updateApplicationStatus">Updating...</span>
+                </button>
+                @if ($selectedApplication->status === 'Approved' && ! $selectedApplication->student)
+                    <button type="button" wire:click="convertApplicationToStudent()" wire:loading.attr="disabled" wire:target="convertApplicationToStudent" class="rounded-md border border-indigo-700 px-4 py-2 text-sm text-indigo-700 disabled:opacity-50">
+                        <span wire:loading.remove wire:target="convertApplicationToStudent">Convert to student</span>
+                        <span wire:loading wire:target="convertApplicationToStudent">Registering...</span>
+                    </button>
+                @elseif ($selectedApplication->student)
+                    <p class="self-center text-sm font-medium text-emerald-700">Registered as {{ $selectedApplication->student->student_number }}</p>
+                @else
+                    <p class="self-center text-sm text-slate-600">Approve this application before converting it to a student.</p>
+                @endif
             </div>
         </div>
     @endif

@@ -180,13 +180,17 @@ class AdmissionsTest extends TestCase
 
         Livewire::actingAs($actor)
             ->test(AdmissionsReview::class)
-            ->set('applicationId', $application->id)
+            ->assertSeeText('View')
+            ->call('viewApplication', $application->id)
+            ->assertSet('applicationId', $application->id)
             ->assertSeeText('Personal information')
             ->assertSeeText('Test Applicant')
             ->set('actionStatus', 'Under Review')
             ->call('updateApplicationStatus')
             ->assertHasNoErrors()
-            ->assertSeeText('Application status updated.');
+            ->assertSeeText('Application status updated.')
+            ->assertSeeText('Under Review')
+            ->assertSet('applicationId', $application->id);
 
         $this->assertDatabaseHas('applications', [
             'id' => $application->id,
@@ -198,6 +202,38 @@ class AdmissionsTest extends TestCase
             'from_status' => 'Submitted',
             'to_status' => 'Under Review',
             'actor_id' => $actor->id,
+        ]);
+    }
+
+    public function test_admin_can_convert_an_approved_application_from_the_review_page(): void
+    {
+        Notification::fake();
+        $actor = $this->admissionsUser();
+        $application = $this->makeApplication();
+        app(TransitionApplication::class)->execute($actor, $application, 'Under Review');
+        app(TransitionApplication::class)->execute($actor, $application, 'Approved', 'Approved');
+
+        Livewire::actingAs($actor)
+            ->test(AdmissionsReview::class)
+            ->call('viewApplication', $application->id)
+            ->assertSeeText('Convert to student')
+            ->call('convertApplicationToStudent')
+            ->assertHasNoErrors()
+            ->assertSeeText('registered.')
+            ->assertSeeText('Registered as');
+
+        $this->assertDatabaseHas('applications', [
+            'id' => $application->id,
+            'status' => 'Approved',
+        ]);
+        $this->assertDatabaseHas('students', [
+            'application_id' => $application->id,
+            'status' => 'active',
+        ]);
+        $this->assertDatabaseHas('student_enrolments', [
+            'admission_programme_id' => $this->programme->id,
+            'academic_session_id' => $this->session->id,
+            'status' => 'active',
         ]);
     }
 

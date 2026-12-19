@@ -1,5 +1,15 @@
 # Implementation Log
 
+## 2026-12-19 - Repair admissions review actions
+
+- Replaced the application row's Select control with an explicit View action.
+- Kept the selected application open after status updates and added button
+  loading feedback.
+- Renamed the conversion action, restricted its UI to approved applications,
+  and display the student number once registration succeeds.
+- Added review-page coverage for viewing, status updates, and student
+  conversion.
+
 ## 2026-12-19 - Approved application email and SMS notification
 
 - Added an approval-triggered queued Laravel notification with mail and SMS
