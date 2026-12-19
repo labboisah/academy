@@ -12,13 +12,17 @@ class NotificationsInbox extends Component
 
     public function markRead(int $deliveryId): void
     {
-        CommunicationDelivery::query()
+        $updated = CommunicationDelivery::query()
             ->whereKey($deliveryId)
             ->where('user_id', auth()->id())
             ->where('channel', 'in_app')
             ->where('status', 'delivered')
             ->whereNull('read_at')
             ->update(['read_at' => now()]);
+
+        if ($updated > 0) {
+            $this->dispatch('in-app-notifications-updated');
+        }
     }
 
     public function render()

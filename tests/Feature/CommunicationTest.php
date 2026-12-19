@@ -12,6 +12,7 @@ use App\Jobs\Communication\DeliverAnnouncementEmail;
 use App\Jobs\Communication\DeliverAnnouncementSms;
 use App\Livewire\Admin\CommunicationManager;
 use App\Livewire\Shared\NotificationsInbox;
+use App\Livewire\Shared\UnreadNotificationBell;
 use App\Mail\Communication\AnnouncementMail;
 use App\Models\Announcement;
 use App\Models\AnnouncementTemplate;
@@ -324,6 +325,69 @@ class CommunicationTest extends TestCase
             ->call('markRead', $delivery->id);
 
         $this->assertNull($delivery->refresh()->read_at);
+    }
+
+    public function test_notification_bell_counts_only_unread_in_app_deliveries_and_refreshes_after_reading(): void
+    {
+        $owner = User::factory()->create(['status' => 'active']);
+        $otherUser = User::factory()->create(['status' => 'active']);
+        $announcement = Announcement::query()->create([
+            'author_id' => $owner->id,
+            'title' => 'Unread notice',
+            'body' => 'Read this announcement.',
+            'audience_type' => 'all',
+            'published_at' => now(),
+        ]);
+        $unreadDelivery = CommunicationDelivery::query()->create([
+            'announcement_id' => $announcement->id,
+            'user_id' => $owner->id,
+            'channel' => 'in_app',
+            'status' => 'delivered',
+            'delivered_at' => now(),
+        ]);
+        $readAnnouncement = Announcement::query()->create([
+            'author_id' => $owner->id,
+            'title' => 'Read notice',
+            'body' => 'This announcement was already read.',
+            'audience_type' => 'all',
+            'published_at' => now(),
+        ]);
+        CommunicationDelivery::query()->create([
+            'announcement_id' => $readAnnouncement->id,
+            'user_id' => $owner->id,
+            'channel' => 'in_app',
+            'status' => 'delivered',
+            'delivered_at' => now(),
+            'read_at' => now(),
+        ]);
+        CommunicationDelivery::query()->create([
+            'announcement_id' => $announcement->id,
+            'user_id' => $otherUser->id,
+            'channel' => 'in_app',
+            'status' => 'delivered',
+            'delivered_at' => now(),
+        ]);
+        CommunicationDelivery::query()->create([
+            'announcement_id' => $announcement->id,
+            'user_id' => $owner->id,
+            'channel' => 'sms',
+            'status' => 'pending',
+        ]);
+
+        Livewire::actingAs($owner)
+            ->test(UnreadNotificationBell::class)
+            ->assertSee('Notifications, 1 unread');
+
+        Livewire::actingAs($owner)
+            ->test(NotificationsInbox::class)
+            ->call('markRead', $unreadDelivery->id)
+            ->assertDispatched('in-app-notifications-updated');
+
+        $this->assertNotNull($unreadDelivery->refresh()->read_at);
+        Livewire::actingAs($owner)
+            ->test(UnreadNotificationBell::class)
+            ->assertSee('Notifications, 0 unread')
+            ->assertDontSee('99+');
     }
 
     public function test_empty_audience_does_not_leave_an_unpublished_announcement(): void

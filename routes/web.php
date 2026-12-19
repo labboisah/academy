@@ -13,6 +13,7 @@ use App\Domain\Finance\Providers\PaystackProvider;
 use App\Domain\Learning\Actions\EnrolmentLearningAccess;
 use App\Domain\Reporting\EnrolmentReportExport;
 use App\Http\Controllers\CommunicationAttachmentController;
+use App\Http\Controllers\ProfileAvatarController;
 use App\Models\AcademyProfile;
 use App\Models\AdmissionDocumentTemplate;
 use App\Models\AdmissionDocumentVerification;
@@ -95,6 +96,9 @@ Route::middleware('auth')->group(function () {
 
         return back()->with('status', 'verification-link-sent');
     })->middleware('throttle:6,1')->name('verification.send');
+
+    Route::view('/profile', 'profile.edit')->name('profile.edit');
+    Route::get('/profile/avatar', ProfileAvatarController::class)->name('profile.avatar');
 });
 Route::post('/logout', function () {
     Auth::logout();

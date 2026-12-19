@@ -50,6 +50,24 @@ class User extends Authenticatable implements MustVerifyEmail
         return $this->hasOne(UserProfile::class);
     }
 
+    public function unreadInAppNotifications(): HasMany
+    {
+        return $this->hasMany(CommunicationDelivery::class)
+            ->where('channel', 'in_app')
+            ->where('status', 'delivered')
+            ->whereNull('read_at');
+    }
+
+    public function initials(): string
+    {
+        $names = preg_split('/\s+/', trim($this->name), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+        $firstName = $names[0] ?? '';
+        $lastName = count($names) > 1 ? $names[array_key_last($names)] : '';
+        $initials = mb_substr($firstName, 0, 1).mb_substr($lastName, 0, 1);
+
+        return mb_strtoupper($initials !== '' ? $initials : 'U');
+    }
+
     public function applications(): HasMany
     {
         return $this->hasMany(Application::class);

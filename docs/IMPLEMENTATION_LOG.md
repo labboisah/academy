@@ -1,5 +1,17 @@
 # Implementation Log
 
+## 2026-12-19 - Add shared profile and notification navigation
+
+- Added self-service profile management for name, email, phone, password, and
+  private profile photo; email changes require the current password and
+  restart verification.
+- Added a shared account dropdown with a rounded profile image or name
+  initials, plus Profile and Sign out actions across authenticated headers.
+- Added a notification bell that counts unread in-app deliveries and refreshes
+  after an inbox notification is marked read.
+- Added profile privacy, validation, password, email-verification, and
+  notification-count feature coverage.
+
 ## 2026-12-19 - Capture applicant phone on account creation
 
 - Added nullable `users.phone` storage and required, SMS-valid phone input to

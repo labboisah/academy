@@ -47,10 +47,22 @@ applications.
 
 When an application first transitions to `Approved`, the candidate receives
 queued email and SMS notifications using the applicant profile's email and
-phone. The notice identifies the programme and duration and directs the
-candidate to the application status page, where they can proceed to payment
-and download required admission documents. Repeated or terminal approval
-transitions do not send another approval notice.
+phone, with the account phone as an SMS fallback. The notice identifies the
+programme and duration and directs the candidate to the application status
+page, where they can proceed to payment and download required admission
+documents. Repeated or terminal approval transitions do not send another
+approval notice.
+
+## Account profile and notifications
+
+Authenticated users can open Profile from the shared sidebar or account menu
+to update their name, email, phone number, password, and profile photo.
+Changing an email address requires the current password, clears the previous
+verification state, and sends a new verification link. Profile photos are
+stored privately and served only to the signed-in account; accounts without a
+photo use initials from the first and last names in the navigation avatar.
+The navigation bell counts that user's unread, delivered in-app notifications
+and updates when an inbox item is marked as read.
 
 ## Academy administration
 

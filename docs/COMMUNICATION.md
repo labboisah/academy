@@ -28,6 +28,9 @@ delivery for each matching user. These records and the announcement are
 created atomically. Email and SMS jobs dispatch after commit so external
 communication cannot interrupt source admission, payment, or result workflows.
 Recipients can mark only their own in-app notifications as read.
+The authenticated navigation bell counts only delivered in-app notifications
+that are unread for the signed-in user; email and SMS deliveries are excluded.
+Marking an inbox item as read refreshes the bell count.
 
 ## Email retries and SMS
 

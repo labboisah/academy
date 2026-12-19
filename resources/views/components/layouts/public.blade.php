@@ -59,6 +59,10 @@
                         <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="size-5 shrink-0" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"></path></svg>
                         <span>Notifications</span>
                     </a>
+                    <a href="{{ route('profile.edit') }}" class="flex items-center gap-3 rounded-xl px-3 py-2.5 transition hover:bg-brand-paper hover:text-brand-navy focus-visible:outline-2 focus-visible:outline-brand-navy">
+                        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="size-5 shrink-0" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"></circle><path d="M4 21a8 8 0 0 1 16 0"></path></svg>
+                        <span>Profile</span>
+                    </a>
 
                     @if ($isAdminStaff || $user->hasAnyPermission(['attendance.mark', 'learning.manage', 'learning.reports.view']))
                         <details class="group rounded-xl">
@@ -369,17 +373,12 @@
                             </button>
                         @endunless
                         <span class="truncate text-sm font-semibold text-brand-navy">{{ config('academy.name') }}</span>
-                        <form method="POST" action="{{ route('logout') }}" class="ml-auto">
-                            @csrf
-                            <button
-                                type="submit"
-                                aria-label="Sign out"
-                                class="inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold text-slate-600 transition hover:bg-red-50 hover:text-brand-red focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-red"
-                            >
-                                <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="size-5 shrink-0" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M10 17l5-5-5-5m5 5H3"></path><path d="M12 3h7a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-7"></path></svg>
-                                <span>Sign out</span>
-                            </button>
-                        </form>
+                        <div class="ml-auto">
+                            <div class="flex shrink-0 items-center gap-2">
+                                @livewire('shared.unread-notification-bell')
+                                <x-shared.user-menu :user="$user" />
+                            </div>
+                        </div>
                     </div>
                 </header>
                 <main id="main-content" class="min-w-0">{{ $slot }}</main>
@@ -419,17 +418,8 @@
                         <span>About</span>
                     </a>
                     @auth
-                        <a href="{{ route('notifications.index') }}" class="inline-flex items-center gap-1.5 whitespace-nowrap transition hover:text-brand-navy">
-                            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="size-4 shrink-0" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"></path></svg>
-                            <span>Notifications</span>
-                        </a>
-                        <form method="POST" action="{{ route('logout') }}">
-                            @csrf
-                            <button type="submit" class="inline-flex items-center gap-1.5 whitespace-nowrap transition hover:text-brand-red">
-                                <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="size-4 shrink-0" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M10 17l5-5-5-5m5 5H3"></path><path d="M12 3h7a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-7"></path></svg>
-                                <span>Sign out</span>
-                            </button>
-                        </form>
+                        @livewire('shared.unread-notification-bell')
+                        <x-shared.user-menu :user="auth()->user()" />
                     @else
                         <a href="{{ route('login') }}" class="inline-flex items-center gap-1.5 whitespace-nowrap transition hover:text-brand-navy">
                             <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="size-4 shrink-0" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m14 7 5 5-5 5m5-5H9"></path><path d="M13 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h8"></path></svg>
