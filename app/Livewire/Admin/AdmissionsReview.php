@@ -41,6 +41,7 @@ class AdmissionsReview extends Component
         $application = Application::query()
             ->whereIn('status', ['Submitted', 'Under Review', 'Approved', 'Rejected'])
             ->findOrFail($this->applicationId);
+        $this->resetValidation();
         $this->validate([
             'actionStatus' => ['required', Rule::in(['Under Review', 'Approved', 'Rejected'])],
             'reason' => [Rule::requiredIf(in_array($this->actionStatus, ['Approved', 'Rejected'], true)), 'nullable', 'string', 'max:1000'],

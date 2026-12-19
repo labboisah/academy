@@ -170,6 +170,7 @@ class AdmissionsTest extends TestCase
 
     public function test_admissions_officer_can_view_and_update_an_application_from_review_screen(): void
     {
+        Notification::fake();
         $actor = $this->admissionsUser();
         $application = $this->makeApplication();
 
@@ -190,11 +191,17 @@ class AdmissionsTest extends TestCase
             ->assertHasNoErrors()
             ->assertSeeText('Application status updated.')
             ->assertSeeText('Under Review')
-            ->assertSet('applicationId', $application->id);
+            ->assertSet('applicationId', $application->id)
+            ->set('actionStatus', 'Approved')
+            ->set('reason', 'Application meets admission requirements')
+            ->call('updateApplicationStatus')
+            ->assertHasNoErrors()
+            ->assertSeeText('Application status updated.')
+            ->assertSeeText('Approved');
 
         $this->assertDatabaseHas('applications', [
             'id' => $application->id,
-            'status' => 'Under Review',
+            'status' => 'Approved',
             'reviewed_by' => $actor->id,
         ]);
         $this->assertDatabaseHas('application_status_histories', [
@@ -202,6 +209,33 @@ class AdmissionsTest extends TestCase
             'from_status' => 'Submitted',
             'to_status' => 'Under Review',
             'actor_id' => $actor->id,
+        ]);
+        $this->assertDatabaseHas('application_status_histories', [
+            'application_id' => $application->id,
+            'from_status' => 'Under Review',
+            'to_status' => 'Approved',
+            'reason' => 'Application meets admission requirements',
+            'actor_id' => $actor->id,
+        ]);
+    }
+
+    public function test_direct_approval_from_submitted_status_shows_transition_error(): void
+    {
+        $actor = $this->admissionsUser();
+        $application = $this->makeApplication();
+
+        Livewire::actingAs($actor)
+            ->test(AdmissionsReview::class)
+            ->call('viewApplication', $application->id)
+            ->set('actionStatus', 'Approved')
+            ->set('reason', 'Application meets admission requirements')
+            ->call('updateApplicationStatus')
+            ->assertHasErrors('status')
+            ->assertSeeText('Cannot transition from Submitted to Approved.');
+
+        $this->assertDatabaseHas('applications', [
+            'id' => $application->id,
+            'status' => 'Submitted',
         ]);
     }
 

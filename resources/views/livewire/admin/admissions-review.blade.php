@@ -94,26 +94,37 @@
                     </ul>
                 </div>
             </div>
-            <div class="mt-4 grid gap-4 sm:grid-cols-3">
-                <label class="grid gap-1 text-sm">Status
-                    <select wire:model.change="actionStatus" class="rounded-md border-slate-300">
-                        <option value="">Select</option>
-                        <option value="Under Review">Under Review</option>
-                        <option value="Approved">Approved</option>
-                        <option value="Rejected">Rejected</option>
-                    </select>
-                </label>
-                <label class="grid gap-1 text-sm sm:col-span-2">Reason
-                    <input type="text" wire:model="reason" class="rounded-md border-slate-300">
-                </label>
-            </div>
-            @error('actionStatus')<p class="mt-2 text-sm text-red-700">{{ $message }}</p>@enderror
-            @error('reason')<p class="mt-2 text-sm text-red-700">{{ $message }}</p>@enderror
+            @if (in_array($selectedApplication->status, ['Submitted', 'Under Review'], true))
+                <div class="mt-4 grid gap-4 sm:grid-cols-3">
+                    <label class="grid gap-1 text-sm">Status
+                        <select wire:model.change="actionStatus" class="rounded-md border-slate-300">
+                            <option value="">Select</option>
+                            @if ($selectedApplication->status === 'Submitted')
+                                <option value="Under Review">Under Review</option>
+                            @else
+                                <option value="Approved">Approved</option>
+                            @endif
+                            <option value="Rejected">Rejected</option>
+                        </select>
+                    </label>
+                    <label class="grid gap-1 text-sm sm:col-span-2">Reason
+                        <input type="text" wire:model="reason" class="rounded-md border-slate-300">
+                        <span class="text-xs text-slate-500">Required when approving or rejecting.</span>
+                    </label>
+                </div>
+                @error('actionStatus')<p class="mt-2 text-sm text-red-700" role="alert">{{ $message }}</p>@enderror
+                @error('status')<p class="mt-2 text-sm text-red-700" role="alert">{{ $message }}</p>@enderror
+                @error('reason')<p class="mt-2 text-sm text-red-700" role="alert">{{ $message }}</p>@enderror
+                <div class="mt-4 flex flex-wrap gap-3">
+                    <button type="button" wire:click="updateApplicationStatus()" wire:loading.attr="disabled" wire:target="updateApplicationStatus" class="rounded-md bg-indigo-700 px-4 py-2 text-sm text-white disabled:opacity-50">
+                        <span wire:loading.remove wire:target="updateApplicationStatus">Update status</span>
+                        <span wire:loading wire:target="updateApplicationStatus">Updating...</span>
+                    </button>
+                </div>
+            @else
+                <p class="mt-4 text-sm text-slate-600">This application has a final status and cannot be changed.</p>
+            @endif
             <div class="mt-4 flex flex-wrap gap-3">
-                <button type="button" wire:click="updateApplicationStatus()" wire:loading.attr="disabled" wire:target="updateApplicationStatus" class="rounded-md bg-indigo-700 px-4 py-2 text-sm text-white disabled:opacity-50">
-                    <span wire:loading.remove wire:target="updateApplicationStatus">Update status</span>
-                    <span wire:loading wire:target="updateApplicationStatus">Updating...</span>
-                </button>
                 @if ($selectedApplication->status === 'Approved' && ! $selectedApplication->student)
                     <button type="button" wire:click="convertApplicationToStudent()" wire:loading.attr="disabled" wire:target="convertApplicationToStudent" class="rounded-md border border-indigo-700 px-4 py-2 text-sm text-indigo-700 disabled:opacity-50">
                         <span wire:loading.remove wire:target="convertApplicationToStudent">Convert to student</span>

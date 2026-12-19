@@ -10,6 +10,14 @@
 - Added review-page coverage for viewing, status updates, and student
   conversion.
 
+## 2026-12-19 - Clarify admissions approval transitions
+
+- Matched the review status options to the allowed workflow: submitted
+  applications move to Under Review first, then can be approved or rejected.
+- Display transition and validation errors directly on the review page.
+- Added coverage for successful two-step approval and visible feedback when a
+  Submitted application is incorrectly approved directly.
+
 ## 2026-12-19 - Approved application email and SMS notification
 
 - Added an approval-triggered queued Laravel notification with mail and SMS
