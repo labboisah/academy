@@ -16,8 +16,17 @@
         </dl>
         @if ($application->status === 'Approved')
             <section class="mt-6 rounded-lg border border-slate-200 bg-white p-6">
-                <h2 class="text-xl font-semibold text-brand-navy">Admission documents</h2>
-                <p class="mt-2 text-sm text-slate-600">Download, print and submit these documents to the Academy.</p>
+                <p class="text-sm font-bold uppercase tracking-wide text-emerald-700">Congratulations</p>
+                <h2 class="mt-1 text-xl font-semibold text-brand-navy">Admission approved</h2>
+                <p class="mt-2 text-sm text-slate-600">
+                    Academy Management has granted you admission into {{ $application->programme->name }}.
+                    Accept your admission, complete the required payment, and download the documents below for compilation and submission to the School.
+                </p>
+                <div class="mt-4 flex flex-wrap gap-3">
+                    <a href="{{ route('admissions.invoices') }}" class="inline-flex min-h-11 items-center rounded-lg bg-brand-navy px-4 py-2 font-semibold text-white">Accept admission and make payment</a>
+                </div>
+                <h3 class="mt-6 font-semibold text-brand-navy">Admission documents</h3>
+                <p class="mt-1 text-sm text-slate-600">Download, print and submit these documents to the Academy.</p>
                 <ul class="mt-4 grid gap-3">
                     @foreach ($documentTypes as $documentKey => $label)
                         <li>

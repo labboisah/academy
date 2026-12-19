@@ -4,8 +4,10 @@ namespace App\Domain\Admissions\Actions;
 
 use App\Models\Application;
 use App\Models\User;
+use App\Notifications\Admissions\ApplicationApprovedNotification;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Validation\ValidationException;
 
 class TransitionApplication
@@ -37,6 +39,8 @@ class TransitionApplication
             ]);
         }
 
+        $shouldNotifyApproval = $status === 'Approved' && $application->status !== 'Approved';
+
         DB::transaction(function () use ($actor, $application, $status, $reason) {
             $from = $application->status;
             $application->forceFill([
@@ -58,6 +62,26 @@ class TransitionApplication
             ]);
         });
 
-        return $application->refresh();
+        $application = $application->refresh();
+
+        if ($shouldNotifyApproval) {
+            $application->loadMissing(['applicant', 'programme', 'session']);
+            $email = $application->applicant?->email ?: $application->user?->email;
+            $phone = $application->applicant?->phone;
+            $notification = null;
+            if (is_string($email) && $email !== '') {
+                $notification = Notification::route('mail', $email);
+            }
+            if (is_string($phone) && $phone !== '') {
+                $notification = $notification
+                    ? $notification->route('sms', $phone)
+                    : Notification::route('sms', $phone);
+            }
+            if ($notification !== null) {
+                $notification->notify((new ApplicationApprovedNotification($application))->afterCommit());
+            }
+        }
+
+        return $application;
     }
 }

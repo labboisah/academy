@@ -14,11 +14,14 @@ use App\Models\ApplicationDocument;
 use App\Models\ProgrammeFamily;
 use App\Models\Student;
 use App\Models\User;
+use App\Notifications\Admissions\ApplicationApprovedNotification;
 use Database\Seeders\AdmissionProgrammeSeeder;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Notifications\AnonymousNotifiable;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
@@ -222,6 +225,37 @@ class AdmissionsTest extends TestCase
             'id' => $student->user_id,
             'email' => $application->applicant->email,
         ]);
+    }
+
+    public function test_approval_dispatches_email_and_sms_admission_notice(): void
+    {
+        Notification::fake();
+        $actor = $this->admissionsUser();
+        $application = $this->makeApplication();
+        $application->update([
+            'status' => 'Under Review',
+            'training_duration_weeks' => 12,
+        ]);
+
+        app(TransitionApplication::class)->execute(
+            $actor,
+            $application,
+            'Approved',
+            'Registration requirements satisfied',
+        );
+
+        Notification::assertSentOnDemand(ApplicationApprovedNotification::class);
+
+        $notification = new ApplicationApprovedNotification($application->refresh());
+        $mail = $notification->toMail(new AnonymousNotifiable);
+        $sms = $notification->toSms(new AnonymousNotifiable);
+
+        $this->assertStringContainsString('Admission Approved', $mail->subject);
+        $this->assertStringContainsString($this->programme->name, implode(' ', $mail->introLines));
+        $this->assertStringContainsString('12 weeks', implode(' ', $mail->introLines));
+        $this->assertStringContainsString('make the required payment', implode(' ', $mail->introLines));
+        $this->assertStringContainsString('download the required documents', implode(' ', $mail->introLines));
+        $this->assertStringContainsString('Proceed to accept admission, make payment', $sms);
     }
 
     public function test_conversion_of_unapproved_application_is_rejected(): void

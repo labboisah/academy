@@ -43,6 +43,13 @@ also be configured for each selected skill before submission.
 Historical module selections remain available for previously submitted
 applications.
 
+When an application first transitions to `Approved`, the candidate receives
+queued email and SMS notifications using the applicant profile's email and
+phone. The notice identifies the programme and duration and directs the
+candidate to the application status page, where they can proceed to payment
+and download required admission documents. Repeated or terminal approval
+transitions do not send another approval notice.
+
 ## Academy administration
 
 1. Configure the initial Super Admin name, email, and unique password through

@@ -1,5 +1,17 @@
 # Implementation Log
 
+## 2026-12-19 - Approved application email and SMS notification
+
+- Added an approval-triggered queued Laravel notification with mail and SMS
+  channels for the candidate's applicant-profile email and phone.
+- The notification congratulates the candidate, identifies the approved
+  programme and duration, and directs them to accept admission, make payment,
+  and download required documents.
+- Updated the approved application status page with a payment action and
+  prominent required-document links.
+- Added first-transition approval notification coverage to the admissions
+  feature tests.
+
 ## 2026-12-17 - Fix admission document migration index
 
 - Replaced the generated overlong composite-index name with the explicit
