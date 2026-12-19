@@ -19,6 +19,10 @@
             <input type="email" wire:model="email" autocomplete="email" required class="mt-1">
             @error('email')<span class="text-sm text-brand-red" role="alert">{{ $message }}</span>@enderror
         </label>
+        <label class="grid gap-1 text-sm font-semibold text-slate-700">Phone number
+            <input type="tel" wire:model="phone" autocomplete="tel" placeholder="08012345678 or +2348012345678" required class="mt-1">
+            @error('phone')<span class="text-sm text-brand-red" role="alert">{{ $message }}</span>@enderror
+        </label>
         <label class="grid gap-1 text-sm font-semibold text-slate-700">Password
             <input type="password" wire:model="password" autocomplete="new-password" minlength="8" required class="mt-1">
             @error('password')<span class="text-sm text-brand-red" role="alert">{{ $message }}</span>@enderror

@@ -268,7 +268,7 @@ class PublishAnnouncement
     private function recipients(Announcement $announcement): Builder
     {
         return User::query()
-            ->select(['users.id', 'users.name', 'users.email'])
+            ->select(['users.id', 'users.name', 'users.email', 'users.phone'])
             ->with([
                 'applicantProfile:id,user_id,phone',
                 'userProfile:id,user_id,phone',

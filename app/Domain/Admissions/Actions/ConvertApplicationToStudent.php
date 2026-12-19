@@ -107,6 +107,7 @@ class ConvertApplicationToStudent
                 $user = User::query()->create([
                     'name' => trim($applicant->first_name.' '.$applicant->last_name),
                     'email' => $applicant->email,
+                    'phone' => $applicant->phone,
                     'password' => Hash::make(Str::random(32)),
                     'status' => 'active',
                     'activated_at' => now(),
@@ -114,6 +115,10 @@ class ConvertApplicationToStudent
                 $user->assignRole('Student');
             } else {
                 $user->assignRole('Student');
+            }
+
+            if (blank($user->phone) && filled($applicant->phone)) {
+                $user->forceFill(['phone' => $applicant->phone])->save();
             }
 
             $applicant->forceFill(['user_id' => $user->id])->save();

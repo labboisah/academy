@@ -1,5 +1,16 @@
 # Implementation Log
 
+## 2026-12-19 - Capture applicant phone on account creation
+
+- Added nullable `users.phone` storage and required, SMS-valid phone input to
+  applicant account registration.
+- Approval SMS now falls back to the account phone if the applicant profile
+  has no phone. General SMS audience resolution also checks the account phone.
+- Student users created during application conversion inherit the applicant
+  phone when the account does not already have one.
+- Added registration and communication coverage for saved and resolved
+  account phone numbers.
+
 ## 2026-12-19 - Repair admissions review actions
 
 - Replaced the application row's Select control with an explicit View action.

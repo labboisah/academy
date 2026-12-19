@@ -294,6 +294,7 @@ class AdmissionsTest extends TestCase
         $this->assertDatabaseHas('users', [
             'id' => $student->user_id,
             'email' => $application->applicant->email,
+            'phone' => $application->applicant->phone,
         ]);
     }
 
@@ -336,6 +337,34 @@ class AdmissionsTest extends TestCase
         $this->assertStringContainsString('make the required payment', implode(' ', $mail->introLines));
         $this->assertStringContainsString('download the required documents', implode(' ', $mail->introLines));
         $this->assertStringContainsString('Proceed to accept admission, make payment', $sms);
+    }
+
+    public function test_approval_sms_uses_the_user_phone_when_the_applicant_phone_is_blank(): void
+    {
+        Notification::fake();
+        $actor = $this->admissionsUser();
+        $application = $this->makeApplication();
+        $application->applicant->update(['phone' => '']);
+        $application->user->update(['phone' => '0816 246 3010']);
+        $application->update(['status' => 'Under Review']);
+
+        app(TransitionApplication::class)->execute(
+            $actor,
+            $application,
+            'Approved',
+            'Registration requirements satisfied',
+        );
+
+        Notification::assertSentOnDemand(
+            ApplicationApprovedNotification::class,
+            fn (
+                ApplicationApprovedNotification $notification,
+                array $channels,
+                AnonymousNotifiable $notifiable,
+            ): bool => $notification->application->is($application)
+                && $notifiable->routes['sms'] === '0816 246 3010'
+                && in_array('sms', $channels, true),
+        );
     }
 
     public function test_conversion_of_unapproved_application_is_rejected(): void

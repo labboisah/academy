@@ -422,10 +422,7 @@ class CommunicationTest extends TestCase
         $admin->assignRole('Academy Admin');
         $firstStudent = User::factory()->create(['status' => 'active']);
         $firstStudent->assignRole('Student');
-        UserProfile::query()->create([
-            'user_id' => $firstStudent->id,
-            'phone' => '0816 246 3010',
-        ]);
+        $firstStudent->update(['phone' => '0816 246 3010']);
         $secondStudent = User::factory()->create(['status' => 'active']);
         $secondStudent->assignRole('Student');
         ApplicantProfile::query()->create([

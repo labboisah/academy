@@ -33,6 +33,7 @@ final class SmsPhoneNumber
     {
         $phoneNumbers = [
             $user->userProfile?->phone,
+            $user->phone,
             $user->applicantProfile?->phone,
         ];
 

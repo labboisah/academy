@@ -29,6 +29,7 @@ class ApplicantRegistrationTest extends TestCase
             ->set('firstName', 'Ada')
             ->set('lastName', 'Lovelace')
             ->set('email', '  ADA@example.com ')
+            ->set('phone', ' 0816 246 3010 ')
             ->set('password', 'correct-horse-battery')
             ->set('passwordConfirmation', 'correct-horse-battery')
             ->call('register')
@@ -37,10 +38,41 @@ class ApplicantRegistrationTest extends TestCase
         $user = User::query()->where('email', 'ada@example.com')->firstOrFail();
         $this->assertAuthenticatedAs($user);
         $this->assertSame('Ada Lovelace', $user->name);
+        $this->assertSame('0816 246 3010', $user->phone);
         $this->assertSame('active', $user->status);
         $this->assertTrue($user->hasRole('Applicant'));
         $this->assertFalse($user->hasVerifiedEmail());
         Notification::assertSentTo($user, VerifyEmail::class);
+    }
+
+    public function test_registration_rejects_an_invalid_phone_number(): void
+    {
+        Livewire::test(Register::class)
+            ->set('firstName', 'Ada')
+            ->set('lastName', 'Lovelace')
+            ->set('email', 'ada@example.test')
+            ->set('phone', 'not-a-phone-number')
+            ->set('password', 'correct-horse-battery')
+            ->set('passwordConfirmation', 'correct-horse-battery')
+            ->call('register')
+            ->assertHasErrors(['phone'])
+            ->assertSeeText('Enter a valid phone number');
+
+        $this->assertDatabaseCount('users', 0);
+    }
+
+    public function test_registration_requires_a_phone_number(): void
+    {
+        Livewire::test(Register::class)
+            ->set('firstName', 'Ada')
+            ->set('lastName', 'Lovelace')
+            ->set('email', 'ada@example.test')
+            ->set('password', 'correct-horse-battery')
+            ->set('passwordConfirmation', 'correct-horse-battery')
+            ->call('register')
+            ->assertHasErrors(['phone' => 'required']);
+
+        $this->assertDatabaseCount('users', 0);
     }
 
     public function test_applicant_must_verify_email_before_accessing_admissions_and_can_resume_after_verification(): void

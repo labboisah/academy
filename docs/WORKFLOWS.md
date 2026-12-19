@@ -3,9 +3,10 @@
 ## Admissions
 
 1. A candidate creates an account or signs in. New accounts receive an email
-   verification link and must verify before accessing admissions, invoices,
-   or guardian application management. Verified candidates then select an
-   active programme family, programme, and academic session.
+   verification link and provide a valid phone number for SMS contact. They
+   must verify before accessing admissions, invoices, or guardian application
+   management. Verified candidates then select an active programme family,
+   programme, and academic session.
 2. The system creates an account-owned application draft and snapshots the
    programme family's configured application fee and currency.
 3. The candidate pays through Flutterwave. The application form remains locked

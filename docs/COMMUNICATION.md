@@ -49,11 +49,12 @@ without making an HTTP request.
 
 `SendSms` sends one message synchronously and returns the provider acceptance
 status and message ID; acceptance is not a delivery receipt. Announcement
-SMS resolves a number from the user's profile first, then the applicant
-profile. Numbers are normalized and duplicate numbers receive one provider
-send while each user's delivery is tracked. Missing or invalid numbers are
-recorded as skipped and shown in the admin report; if none are reachable, the
-in-app announcement still publishes without claiming an SMS was sent.
+SMS resolves a number from the user's profile first, then `users.phone`, and
+then the applicant profile. Numbers are normalized and duplicate numbers
+receive one provider send while each user's delivery is tracked. Missing or
+invalid numbers are recorded as skipped and shown in the admin report; if none
+are reachable, the in-app announcement still publishes without claiming an
+SMS was sent.
 
 Announcement SMS jobs are encrypted and make one attempt because a timeout
 can happen after the provider has accepted a billable request. The admin

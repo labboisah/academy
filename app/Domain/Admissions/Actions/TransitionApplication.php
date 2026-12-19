@@ -65,9 +65,9 @@ class TransitionApplication
         $application = $application->refresh();
 
         if ($shouldNotifyApproval) {
-            $application->loadMissing(['applicant', 'programme', 'session']);
+            $application->loadMissing(['applicant', 'programme', 'session', 'user']);
             $email = $application->applicant?->email ?: $application->user?->email;
-            $phone = $application->applicant?->phone;
+            $phone = $application->applicant?->phone ?: $application->user?->phone;
             $notification = null;
             if (is_string($email) && $email !== '') {
                 $notification = Notification::route('mail', $email);
