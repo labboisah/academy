@@ -63,6 +63,12 @@
                         <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="size-5 shrink-0" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"></circle><path d="M4 21a8 8 0 0 1 16 0"></path></svg>
                         <span>Profile</span>
                     </a>
+                    @if ($isAdminStaff && config('alignex.admin.enabled', true))
+                        <a href="{{ route('alignex.admin.dashboard') }}" class="flex items-center gap-3 rounded-xl px-3 py-2.5 transition hover:bg-brand-paper hover:text-brand-navy focus-visible:outline-2 focus-visible:outline-brand-navy">
+                            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="size-5 shrink-0" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5H5v16h14V5h-4"></path><path d="M9 3h6v4H9zM8 14l2.5 2.5L16 11"></path></svg>
+                            <span>Exam dashboard</span>
+                        </a>
+                    @endif
 
                     @if ($isAdminStaff || $user->hasAnyPermission(['attendance.mark', 'learning.manage', 'learning.reports.view']))
                         <details class="group rounded-xl">

@@ -1168,3 +1168,10 @@
 - Scope completed: Normalize the programme-level fee to `NULL` when saving a Specific Skills programme, including when changing an existing General Skills programme.
 - Scope not changed: Specific Skills tuition remains configured on each programme skill, consistent with the existing pricing decision.
 - Tests and verification: The regression test failed before the fix with `fee_amount` saved as an empty string. `AcademicCatalogTest` passed (9 tests, 109 assertions) after the fix; Pint and `git diff --check` passed.
+## 2026-12-25 - Add the Exam dashboard workspace menu
+
+- Added an Exam dashboard sidebar entry for management staff that links to the
+  registered AlignEx administration dashboard.
+- Kept the entry hidden for student and instructor roles and when the AlignEx
+  admin package route is disabled.
+- Added sidebar assertions for the staff-visible link and role boundaries.

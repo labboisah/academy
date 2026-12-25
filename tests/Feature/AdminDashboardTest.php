@@ -57,6 +57,7 @@ class AdminDashboardTest extends TestCase
             ->assertSee(route('admin.departments'))
             ->assertSee(route('admin.classrooms'))
             ->assertSee(route('admin.facilitators'))
+            ->assertSee(route('alignex.admin.dashboard'))
             ->assertSee(route('admin.results'))
             ->assertSee(route('admin.admissions'))
             ->assertSee(route('admin.admissions.setup'))
@@ -76,6 +77,7 @@ class AdminDashboardTest extends TestCase
             ->assertSeeText('Department')
             ->assertSeeText('Classroom')
             ->assertSeeText('Facilitator')
+            ->assertSeeText('Exam dashboard')
             ->assertSeeText('Finance')
             ->assertSeeText('Attendance')
             ->assertSeeText('Learning management')
@@ -112,6 +114,8 @@ class AdminDashboardTest extends TestCase
             ->assertSeeText('Finance')
             ->assertSeeText('My applications')
             ->assertDontSeeText('Students')
+            ->assertDontSeeText('Exam dashboard')
+            ->assertDontSee(route('alignex.admin.dashboard'))
             ->assertSee(route('student.finance'))
             ->assertSee(route('admissions.applications'))
             ->assertDontSee(route('admin.dashboard'))
@@ -133,6 +137,8 @@ class AdminDashboardTest extends TestCase
             ->assertSee(route('instructor.attendance'))
             ->assertSee(route('instructor.learning'))
             ->assertSee(route('instructor.reports'))
+            ->assertDontSeeText('Exam dashboard')
+            ->assertDontSee(route('alignex.admin.dashboard'))
             ->assertDontSee(route('admin.reports'))
             ->assertDontSeeText('Staff');
     }
