@@ -7,6 +7,7 @@
     "license": "MIT",
     "require": {
         "php": "^8.3",
+        "alignex/laravel": "dev-main",
         "barryvdh/laravel-dompdf": "^3.1",
         "endroid/qr-code": "^6.0",
         "ezyang/htmlpurifier": "^4.19",
@@ -88,6 +89,12 @@
             "php-http/discovery": true
         }
     },
+    "repositories": [
+        {
+        "type": "vcs",
+        "url": "https://github.com/labboisah/alignex-package"
+        }
+    ],
     "minimum-stability": "stable",
     "prefer-stable": true
 }

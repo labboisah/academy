@@ -4,8 +4,54 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "60581ba9df4595341d10626b7dd80515",
+    "content-hash": "7d595eac085caafc657983a941cd4e91",
     "packages": [
+        {
+            "name": "alignex/laravel",
+            "version": "dev-main",
+            "source": {
+                "type": "git",
+                "url": "https://github.com/labboisah/alignex-package.git",
+                "reference": "a8cc2493e248d0e604b28682bd5f8eb7fc544852"
+            },
+            "dist": {
+                "type": "zip",
+                "url": "https://api.github.com/repos/labboisah/alignex-package/zipball/a8cc2493e248d0e604b28682bd5f8eb7fc544852",
+                "reference": "a8cc2493e248d0e604b28682bd5f8eb7fc544852",
+                "shasum": ""
+            },
+            "require": {
+                "illuminate/contracts": "^12.0 || ^13.0",
+                "illuminate/database": "^12.0 || ^13.0",
+                "illuminate/http": "^12.0 || ^13.0",
+                "illuminate/support": "^12.0 || ^13.0",
+                "illuminate/validation": "^12.0 || ^13.0",
+                "php": "^8.2"
+            },
+            "default-branch": true,
+            "type": "library",
+            "extra": {
+                "laravel": {
+                    "providers": [
+                        "AlignEx\\Laravel\\AlignExServiceProvider"
+                    ]
+                }
+            },
+            "autoload": {
+                "psr-4": {
+                    "AlignEx\\Laravel\\": "packages/laravel/src/"
+                }
+            },
+            "license": [
+                "MIT"
+            ],
+            "description": "Laravel SDK for publishing exams to AlignEx and receiving result callbacks.",
+            "support": {
+                "source": "https://github.com/labboisah/alignex-package/tree/main",
+                "issues": "https://github.com/labboisah/alignex-package/issues"
+            },
+            "time": "2026-12-24T21:05:25+00:00"
+        },
         {
             "name": "bacon/bacon-qr-code",
             "version": "v3.1.1",
@@ -9895,7 +9941,9 @@
     ],
     "aliases": [],
     "minimum-stability": "stable",
-    "stability-flags": {},
+    "stability-flags": {
+        "alignex/laravel": 20
+    },
     "prefer-stable": true,
     "prefer-lowest": false,
     "platform": {
