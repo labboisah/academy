@@ -5,4 +5,9 @@ return [
     'integration_secret' => env('ALIGNEX_INTEGRATION_SECRET', ''),
     'organization_id' => env('ALIGNEX_ORGANIZATION_ID'),
     'timeout_seconds' => (int) env('ALIGNEX_TIMEOUT_SECONDS', 10),
+    'admin' => [
+        'enabled' => (bool) env('ALIGNEX_ADMIN_ENABLED', true),
+        'prefix' => 'alignex',
+        'middleware' => ['web', 'auth'],
+    ],
 ];
